@@ -123,9 +123,54 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#f5f5f4');
 const grad = new THREE.DataTexture(new Uint8Array([115, 160, 205, 240, 255]), 5, 1, THREE.RedFormat);
 grad.minFilter = grad.magFilter = THREE.LinearFilter; grad.needsUpdate = true;
+
+// ================= 종이 질감 (papercraft) =================
+// 반사 없는 종이 조명(명암 경계가 부드럽고, 그림자는 검정 대신 따뜻한 색이 비침) + 모든 면에 같은 종이 결(paper.jpg, 물체 좌표로 세 방향 투영)
+const PAPER = { wrap: { value: 0.45 }, leak: { value: new THREE.Color('#b8988a') }, fib: { value: 1.4 }, scale: { value: 0.7 } };
+const paperTex = new THREE.TextureLoader().load('paper.jpg'); paperTex.wrapS = paperTex.wrapT = THREE.RepeatWrapping; paperTex.colorSpace = THREE.SRGBColorSpace;
+PAPER.tex = { value: paperTex };
+const PAPER_LAMBERT = `
+varying vec3 vViewPosition;
+uniform float uPaperWrap; uniform vec3 uPaperLeak;
+float gPaperShadow = 1.0;
+struct LambertMaterial { vec3 diffuseColor; float specularStrength; };
+void RE_Direct_Lambert( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
+  float nl = dot( geometryNormal, directLight.direction );
+  float front = saturate( ( nl + uPaperWrap ) / ( 1.0 + uPaperWrap ) );
+  reflectedLight.directDiffuse += front * directLight.color * mix( uPaperLeak, vec3( 1.0 ), gPaperShadow ) * BRDF_Lambert( material.diffuseColor );
+  gPaperShadow = 1.0;
+}
+void RE_IndirectDiffuse_Lambert( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
+  reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
+}
+#define RE_Direct RE_Direct_Lambert
+#define RE_IndirectDiffuse RE_IndirectDiffuse_Lambert
+`;
+const PAPER_LIGHTS = (() => { // 그림자 값을 따로 받아 위 조명에서 '검정 대신 따뜻한 색'으로 섞음
+  const src = THREE.ShaderChunk.lights_fragment_begin, key = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]';
+  const at = src.indexOf(key); if (at < 0) return src;
+  const end = src.indexOf(';', at) + 1;
+  return src.slice(0, at) + 'gPaperShadow = ' + src.slice(at + 'directLight.color *= '.length, end) + src.slice(end);
+})();
+function paperMat(o) {
+  const m = new THREE.MeshLambertMaterial(o);
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uPaperWrap: PAPER.wrap, uPaperLeak: PAPER.leak, uPaperTex: PAPER.tex, uPaperFib: PAPER.fib, uPaperScale: PAPER.scale });
+    sh.vertexShader = 'varying vec3 vPaperP; varying vec3 vPaperN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPaperP = position; vPaperN = normal;');
+    sh.fragmentShader = 'varying vec3 vPaperP; varying vec3 vPaperN; uniform sampler2D uPaperTex; uniform float uPaperFib, uPaperScale;\n' + sh.fragmentShader
+      .replace('#include <lights_lambert_pars_fragment>', PAPER_LAMBERT)
+      .replace('#include <lights_fragment_begin>', PAPER_LIGHTS)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  { vec3 w = pow( abs( normalize( vPaperN ) ), vec3( 4.0 ) ); w /= max( 1e-4, w.x + w.y + w.z ); vec3 q = vPaperP * uPaperScale;
+    vec3 f = texture2D( uPaperTex, q.zy ).rgb * w.x + texture2D( uPaperTex, q.xz ).rgb * w.y + texture2D( uPaperTex, q.xy ).rgb * w.z;
+    diffuseColor.rgb *= clamp( 1.0 + ( f / 0.958 - 1.0 ) * uPaperFib, 0.7, 1.08 ); }`);
+  };
+  m.customProgramCacheKey = () => 'paper';
+  return m;
+}
 const mats = {};
-const M = (c) => mats[c] ??= new THREE.MeshToonMaterial({ color: c, gradientMap: grad });
-const glassMat = new THREE.MeshToonMaterial({ color: '#dfeaf3', gradientMap: grad, transparent: true, opacity: 0.55 });
+const M = (c) => mats[c] ??= paperMat({ color: c });
+const glassMat = paperMat({ color: '#dfeaf3', transparent: true, opacity: 0.55 });
 const glowMat = new THREE.MeshBasicMaterial({ color: '#fff3c4' });
 let TAG = null; // 지금 짓는 소품이 어느 앱(선택 가능한 물건)인지
 function add(p, geo, mat, x = 0, y = 0, z = 0) {
@@ -156,10 +201,10 @@ function slab(pts, h) { // 위에서 본 다각형(x,z)을 h만큼 세운 판, �
 function canvasMat(w, h, draw) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshToonMaterial({ map: t, gradientMap: grad });
+  return paperMat({ map: t });
 }
 // 블렌더로 둥글게 만든 가구(GLB, furn/<이름>.js에 base64). 못 불러오면 예전 도형으로 지음
-const FURN = {}, furnMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad });
+const FURN = {}, furnMat = paperMat({ vertexColors: true });
 await Promise.all(['sofa', 'armchair', 'piano', 'piano_bench', 'metronome', 'round_table', 'low_bookshelf', 'bird_plush', 'garden_bench', 'tea_table', 'garden_chair',
   'master_bed', 'window_curtain', 'kid_curtain', 'dresser', 'uniform_rack', 'player_table', 'phonics_corner', 'bed_bench', 'screening_desk', 'daw_cabinet',
   'synth_stand', 'lyric_screen', 'tube_amp_mic', 'wall_panel', 'kid_bed', 'laurel_bookshelf', 'tower_typewriter', 'study_desk', 'english_mat', 'front_door',
@@ -672,7 +717,7 @@ const SEA = { x0: -14, x1: 12, z0: -12, z1: 13.5, top: -0.32, bed: -1.0 };
 }
 
 // ================= 조명 =================
-scene.add(new THREE.HemisphereLight('#ffffff', '#d6d8da', 1.0));
+scene.add(new THREE.HemisphereLight('#ffffff', '#d6d8da', 1.75)); // 종이 조명은 그늘 쪽이 툰보다 어두워서 하늘빛을 올림
 const sun = new THREE.DirectionalLight('#ffffff', 1.65);
 sun.position.set(11, 14, -2); sun.target.position.set(-0.5, 0, 0.5);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
@@ -953,7 +998,7 @@ const postMat = new THREE.ShaderMaterial({
         g = max(g, texture2D(tM, vUv + d * px * 2.).r); g = max(g, texture2D(tM, vUv + d * px * 3.5).r * 0.6); }
       g *= (1. - m0);
       vec3 c = mix(col.rgb, vec3(0.97, 0.84, 0.48), g * pulse);
-      c = mix(c, col.rgb * 0.6, e * 0.45 * ink);
+      c = mix(c, vec3(0.165, 0.10, 0.07), e * 0.75 * ink); // 종이를 오린 자리: 짙은 갈색 가는 선
       gl_FragColor = vec4(c, 1.);
       #include <colorspace_fragment>
     }`,
@@ -1004,7 +1049,7 @@ function loadGlb(kind) {
 }
 function rigFromGlb(src) {
   const m = cloneSkinned(src); // 뼈대로 몸이 휘는 모델(훈제)도 뼈까지 같이 복제
-  m.traverse(o => { if (o.isMesh) { const map = o.material.map; const vc = !!o.geometry.attributes.color; o.material = new THREE.MeshToonMaterial(map ? { map, gradientMap: charGrad, emissive: 0x141414 } : vc ? { vertexColors: true, gradientMap: charGrad, emissive: 0x141414 } : { color: o.material.color.clone(), gradientMap: charGrad, emissive: 0x141414 }); /* 단색 재질(부리·눈·코)은 그 색 그대로 */ o.castShadow = true; o.receiveShadow = true; } });
+  m.traverse(o => { if (o.isMesh) { const map = o.material.map; const vc = !!o.geometry.attributes.color; o.material = paperMat(map ? { map } : vc ? { vertexColors: true } : { color: o.material.color.clone() }); /* 단색 재질(부리·눈·코)은 그 색 그대로 */ o.castShadow = true; o.receiveShadow = true; } });
   const J = {}; ['hip', 'head', 'armL', 'armR', 'legL', 'legR', 'tail'].forEach(n => { J[n] = m.getObjectByName(n); if (J[n]) J[n].userData.base = J[n].position.clone(); });
   m.scale.setScalar(0.92);
   return { model: m, J };
