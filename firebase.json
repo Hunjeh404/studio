@@ -6,25 +6,27 @@
       "ignore": ["firebase.json", "**/.*"],
       "headers": [
         { "source": "**/*.js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }] },
-        { "source": "index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+        { "regex": "^(?:[^.]*|.*\\.html)$", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
       ]
     },
     {
       "target": "elsa-phonics",
       "public": "phonics/elsa",
-      "ignore": ["**/.*"]
+      "ignore": ["**/.*"],
+      "headers": [{ "regex": "^(?:[^.]*|.*\\.html)$", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
     },
     {
       "target": "wordmaze",
       "public": "wordmaze/dist",
       "ignore": ["**/.*"],
-      "rewrites": [{ "source": "**", "destination": "/index.html" }]
+      "rewrites": [{ "source": "**", "destination": "/index.html" }],
+      "headers": [{ "regex": "^(?:[^.]*|.*\\.html)$", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
     },
     {
       "target": "animaleague",
       "public": "baseball",
       "ignore": ["**/.*", "**/node_modules/**", "src/**", "tests/**", "scripts/**", "*.json", "*.mjs", "*.md"],
-      "headers": [{ "source": "index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+      "headers": [{ "regex": "^(?:[^.]*|.*\\.html)$", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
     }
   ]
 }
