@@ -173,7 +173,7 @@ const FURN = {}, furnMat = new THREE.MeshToonMaterial({ vertexColors: true, grad
 await Promise.all(['sofa', 'armchair', 'piano', 'piano_bench', 'metronome', 'round_table', 'low_bookshelf', 'bird_plush', 'garden_bench', 'tea_table', 'garden_chair',
   'master_bed', 'window_curtain', 'kid_curtain', 'dresser', 'uniform_rack', 'player_table', 'phonics_corner', 'bed_bench', 'screening_desk', 'daw_cabinet',
   'synth_stand', 'lyric_screen', 'tube_amp_mic', 'wall_panel', 'kid_bed', 'laurel_bookshelf', 'tower_typewriter', 'study_desk', 'english_mat', 'front_door',
-  'bathtub', 'brush_sink', 'wardrobe', 'standing_mirror', 'stage_platform', 'garden_gate', 'word_maze_board',
+  'bathtub', 'brush_sink', 'wardrobe', 'standing_mirror', 'stage_platform', 'garden_gate', 'word_maze_board', 'chart_display',
   'palm_tree', 'deck_railing', 'pier_section', 'pier_end_posts', 'tropical_bush', 'fish', 'fish_tail', 'ray'].map(k =>
   import(`./furn/${k}.js`).then(mod => new Promise(ok => new GLTFLoader().parse(Uint8Array.from(atob(mod.default), c => c.charCodeAt(0)).buffer, '',
     g => { g.scene.traverse(o => { if (o.isMesh) FURN[k] = o.geometry; }); ok(); }, () => ok()))).catch(() => {})));
@@ -453,7 +453,7 @@ const jetChart = canvasMat(256, 160, (c, w, h) => {
   c.strokeStyle = '#f0deaa'; c.lineWidth = 2; c.beginPath(); c.moveTo(16, 146); c.lineTo(224, 50); c.stroke(); // 작도한 추세선
   c.fillStyle = '#fbf8f0'; c.beginPath(); c.moveTo(244, 14); c.lineTo(212, 28); c.lineTo(222, 32); c.lineTo(220, 44); c.lineTo(228, 35); c.lineTo(236, 39); c.closePath(); c.fill(); // 종이비행기(제트)
 });
-if (!furn('chart_display', -2.86, 5.75, Math.PI / 2)) add(P, box(0.06, 0.62, 0.98), C.ink, -2.86, 1.78, 5.75); // 화면 테두리
+if (!furn('chart_display', -2.86, 5.75, Math.PI / 2, 1.47)) add(P, box(0.06, 0.62, 0.98), C.ink, -2.86, 1.78, 5.75); // 화면 테두리
 add(P, box(0.02, 0.54, 0.9), jetChart, -2.82, 1.78, 5.75);
 regApp('chartjet', [-1.95, 5.75], -Math.PI / 2, [-2.82, 1.78, 5.75, 0.3, 0.72, 1.05]);
 
