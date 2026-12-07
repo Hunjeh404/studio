@@ -679,7 +679,7 @@ const SEA = { x0: -60, x1: 60, z0: -60, z1: 60, top: -0.32, bed: -1.0 }; // 화�
 }
 
 // ================= 조명 =================
-scene.add(new THREE.HemisphereLight('#ffffff', '#d6d8da', 1.0));
+const hemi = new THREE.HemisphereLight('#ffffff', '#d6d8da', 1.0); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#ffffff', 1.65);
 sun.position.set(11, 14, -2); sun.target.position.set(-0.5, 0, 0.5);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
@@ -713,7 +713,7 @@ const sea = new THREE.Group(); scene.add(sea);
   }
   const shoreTex = new THREE.DataTexture(sd, SN, SN, THREE.RedFormat); shoreTex.minFilter = shoreTex.magFilter = THREE.LinearFilter; shoreTex.needsUpdate = true;
   const surf = new THREE.Mesh(surfGeo, new THREE.ShaderMaterial({
-    uniforms: { shoreTex: { value: shoreTex }, shoreBox: { value: new THREE.Vector3(-SB, -SB, 2 * SB) }, t: { value: 0 }, sc: { value: 0.2 }, base: { value: new THREE.Color('#12bcd8') }, hi: { value: new THREE.Color('#ffffff') }, amp: { value: 0.045 }, hsz: { value: new THREE.Vector2(W / 2, D / 2) } },
+    uniforms: { night: { value: 0 }, shoreTex: { value: shoreTex }, shoreBox: { value: new THREE.Vector3(-SB, -SB, 2 * SB) }, t: { value: 0 }, sc: { value: 0.2 }, base: { value: new THREE.Color('#12bcd8') }, hi: { value: new THREE.Color('#ffffff') }, amp: { value: 0.045 }, hsz: { value: new THREE.Vector2(W / 2, D / 2) } },
     // 물결: 사인파 셋을 겹쳐 수면을 오르내리게 함, 바다 가장자리 1.5m는 0으로 줄여 물 상자 윗면과 맞춤
     vertexShader: `uniform float t, amp; uniform vec2 hsz; varying vec2 vP; varying float vH;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -729,11 +729,21 @@ const sea = new THREE.Group(); scene.add(sea);
         vec2 e = hsz - abs(position.xy); float edge = smoothstep(0., 1.5, min(e.x, e.y));
         vH = h * edge; w.y += vH * amp; vP = w.xz;
         gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float t, sc, amp; uniform vec3 base, hi, shoreBox; uniform sampler2D shoreTex; varying vec2 vP; varying float vH;
+    fragmentShader: `uniform float t, sc, amp, night; uniform vec3 base, hi, shoreBox; uniform sampler2D shoreTex; varying vec2 vP; varying float vH;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
       float wave(vec2 p, vec2 d, float k, float sp){ float ph = dot(p, normalize(d)) * k + t * sp; ph -= 0.45 * cos(ph); float s = 0.5 + 0.5 * sin(ph); return s * s * 2. - 0.75; }
+      vec3 sky(vec2 p){ // 밤: 수면에 비친 밤하늘(은하수 띠 + 반짝이는 별), 카툰처럼 단계로 끊어 칠함
+        vec3 c = vec3(0.02, 0.05, 0.15);
+        vec2 bd = normalize(vec2(1., -0.7)); float x = dot(p, vec2(-bd.y, bd.x)) - 11.; // 띠가 섬 앞(화면 아래쪽) 물을 지나가게
+        float band = exp(-x * x / 60.) * (0.4 + 0.9 * (vnoise(p * 0.18) * 0.6 + vnoise(p * 0.5) * 0.4));
+        c = mix(c, vec3(0.22, 0.20, 0.45), step(0.35, band) * 0.8);
+        c = mix(c, vec3(0.55, 0.55, 0.80), step(0.7, band) * 0.7);
+        c = mix(c, vec3(0.04, 0.06, 0.17), step(0.75, vnoise(p * 0.35 + 7.)) * step(0.5, band) * 0.6);
+        vec2 g = p * 2.2, id = floor(g), f = fract(g) - 0.5, o = vec2(hash(id + 3.1), hash(id + 7.7)) - 0.5; float h = hash(id);
+        float star = step(0.93 - band * 0.12, h) * step(length(f - o * 0.6), 0.06 + 0.05 * hash(id + 1.3));
+        return c + vec3(0.95, 0.95, 1.) * star * (0.6 + 0.4 * sin(t * 2. + h * 40.)); }
       float caustic(vec2 uv){ // 물속 바닥에 비친 그물 무늬 빛
         vec2 p = mod(uv * 6.28318, 6.28318) - 250., i = p; float c = 1.;
         for (int n = 0; n < 4; n++) { float tt = t * 0.35 * (1. - 3.5 / float(n + 1)); i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
@@ -757,11 +767,11 @@ const sea = new THREE.Group(); scene.add(sea);
           vec2 wd = normalize(vec2(0.9, 0.4)), wp = vec2(-wd.y, wd.x);
           // 물결 높이를 정점 사이 보간 대신 화소마다 다시 계산해 먼 바다(성긴 격자)에서도 모양이 각지지 않게
           float hf = (wave(vP, vec2(0.9, 0.4), 0.99, 1.1) * 0.45 + wave(vP, vec2(-0.5, 1.3), 1.39, 1.5) * 0.27 + wave(vP, vec2(1., 1.), 3.11, 2.3) * 0.18 + wave(vP, vec2(0.37, -0.83), 0.91, 0.8) * 0.3)
-            * (0.5 + 0.9 * vnoise(vP * 0.06 + t * 0.03));
+            * (0.5 + 0.9 * vnoise(vP * 0.06 + t * 0.03)) * (1. - 0.7 * night);
           float na = vnoise(vec2(dot(vP, wd) * 0.22 - t * 0.12, dot(vP, wp) * 4.5));
           float trough = step(hf, -0.45);
           col = mix(col, base * 0.75, trough * 0.45); a += trough * 0.1;
-          float crest = step(0.98, hf * 0.5 + na * 0.8);
+          float crest = step(0.98, hf * 0.5 + na * 0.8) * (1. - night);
           col = mix(col, hi, crest * 0.75); a = mix(a, 0.8, crest * 0.7);
           // 해안: 섬에 가까울수록 얕은 물 색, 해안 쪽으로 밀려오며 끊어지는 거품 띠, 물가에 붙은 거품
           float sh = 1. - smoothstep(0., 3.5, d);
@@ -769,8 +779,12 @@ const sea = new THREE.Group(); scene.add(sea);
           float n = vnoise(vP * 1.7 + t * 0.2);
           float rim = step(d + (n - 0.5) * 0.4, 0.3);
           float band = step(0.88, fract(d * 0.6 + t * 0.25 + n * 0.3)) * (1. - smoothstep(0.5, 2.2, d)) * step(0.42, vnoise(vP * 2.3 - t * 0.3));
+          // 밤: 잔잔한 수면에 은하수가 비침(물결 따라 살짝 일렁임), 얕은 물가만 조금 밝게
+          if (night > 0.) { vec3 nc = mix(sky(vP + vec2(hf * 0.25, hf * 0.15)), vec3(0.10, 0.24, 0.30), sh * 0.6);
+            col = mix(col, nc, night); a = mix(a, 0.9, night); band *= 1. - 0.6 * night; }
           float foam = max(rim, band);
-          col = mix(col, vec3(1.), foam); a = mix(a, 0.95, foam); }
+          col = mix(col, mix(vec3(1.), vec3(0.62, 0.70, 0.85), night), foam); a = mix(a, 0.95, foam); }
+        else col *= 1. - 0.55 * night; // 욕조 물도 밤에는 어둡게
         gl_FragColor = vec4(col, a);
       }`,
     transparent: true, depthWrite: false,
@@ -810,6 +824,18 @@ const sea = new THREE.Group(); scene.add(sea);
   ];
   sea.userData.swimmers = LOOPS.map(([x, z, rx, rz, y, v, k], i) => { const o = k === 'ray' ? ray() : fish(k, '#fff1c9'); o.position.y = y; sea.add(o); return { o, x, z, rx, rz, v, ph: i * 2.1 + (i % 2) * Math.PI }; });
 }
+// ================= 밤(휴대폰 시각 저녁 7시~아침 6시): 달빛 조명, 잔잔한 바다에 은하수, 물고기 숨김 =================
+let night = null;
+function setNight(on) {
+  if (night === on) return; night = on;
+  hemi.color.set(on ? '#8fa3d6' : '#ffffff'); hemi.groundColor.set(on ? '#2a3350' : '#d6d8da'); hemi.intensity = on ? 0.7 : 1.0;
+  sun.color.set(on ? '#b8c8ff' : '#ffffff'); sun.intensity = on ? 0.7 : 1.65;
+  const u = sea.userData.surf.material.uniforms; u.night.value = on ? 1 : 0; u.amp.value = on ? 0.012 : 0.045;
+  sea.userData.bath.material.uniforms.night.value = on ? 1 : 0;
+  sea.userData.swimmers.forEach(s => { s.o.visible = !on; });
+}
+const isNight = () => { const h = new Date().getHours(); return h >= 19 || h < 6; };
+setNight(isNight()); setInterval(() => setNight(isNight()), 60000);
 function updateSea(t) {
   const u = sea.userData.surf.material.uniforms; u.t.value = t; sea.userData.bath.material.uniforms.t.value = t;
   sea.userData.swimmers.forEach(({ o, x, z, rx, rz, v, ph }) => {
@@ -941,7 +967,7 @@ const AZ = Math.PI / 4, EL = THREE.MathUtils.degToRad(35);
 const camDir = new THREE.Vector3(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), Math.cos(AZ) * Math.cos(EL));
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
 const HOUSE_C = new THREE.Vector3(-1.0, 0.6, 0.6);
-let zoom = 1.9, ZMIN = 1, ZMAX = 4;
+let zoom = 1.9, ZMIN = 1, ZMAX = 4, ZOOM_OUT_H = 11.4; // 축소 한계: 화면 세로 절반에 담기는 세상 크기(m 단위 화면 좌표)
 const camTarget = new THREE.Vector3();
 let baseHalf = 10;
 function resize() {
@@ -952,7 +978,8 @@ function resize() {
   [...OUTL, ...SEA.island].forEach(([x, z]) => [-0.3, 2.7].forEach(y => { const p = new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse).sub(c0); mx = Math.max(mx, Math.abs(p.x)); my = Math.max(my, Math.abs(p.y)); }));
   baseHalf = Math.max(my, mx / a) * 1.04;
   Object.assign(camera, { left: -baseHalf * a, right: baseHalf * a, top: baseHalf, bottom: -baseHalf }); camera.updateProjectionMatrix();
-  ZMAX = 2 * baseHalf / (9 * 0.95 * Math.cos(EL)); zoom = THREE.MathUtils.clamp(zoom, ZMIN, ZMAX); // 최대 확대: 캐릭터(키 0.95m)가 화면 높이의 1/9
+  ZMIN = Math.max(1, baseHalf / ZOOM_OUT_H); // 축소는 섬 전체가 보이는 곳과 위 한계 중 더 가까운 곳까지
+  ZMAX = Math.max(ZMIN, 2 * baseHalf / (9 * 0.95 * Math.cos(EL))); zoom = THREE.MathUtils.clamp(zoom, ZMIN, ZMAX); // 최대 확대: 캐릭터(키 0.95m)가 화면 높이의 1/9
   renderer.setSize(w, h);
 }
 addEventListener('resize', resize); resize();
@@ -1486,7 +1513,7 @@ setTimeout(() => { let i = 0; const ks = [...GLB_KINDS]; const next = () => { if
 renderAcct(); checkBell(); sizeTargets(); updateCamera(0, true);
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); updateSea(performance.now() / 1000); step(dt); applyAppVisibility(); updateCamera(dt); updateLabels(); renderFrame(); });
-window.__V3 = THREE.Vector3; window.__dbg = { camera, appAt, interact, goSeat, INTER, ROOMDOORS, standUp, groundH, get hero() { return hero; }, step, joyVec, findPath, free, goApp, appAt, switchAccount, setZoom: (z) => { zoom = z; updateCamera(0, true); }, get path() { return path; }, solids, get acct() { return acct; }, get allowed() { return allowed; }, get frontOpen() { return frontOpen; }, canSee, get stageView() { return stageView; }, get stageYaw() { return stageYaw; }, setStageYaw: (v) => { stageYaw = AZ + v; }, applyAppVisibility, insideHouse };
+window.__V3 = THREE.Vector3; window.__dbg = { setNight, camera, appAt, interact, goSeat, INTER, ROOMDOORS, standUp, groundH, get hero() { return hero; }, step, joyVec, findPath, free, goApp, appAt, switchAccount, setZoom: (z) => { zoom = z; updateCamera(0, true); }, get path() { return path; }, solids, get acct() { return acct; }, get allowed() { return allowed; }, get frontOpen() { return frontOpen; }, canSee, get stageView() { return stageView; }, get stageYaw() { return stageYaw; }, setStageYaw: (v) => { stageYaw = AZ + v; }, applyAppVisibility, insideHouse };
 </script>
 </body>
 </html>
