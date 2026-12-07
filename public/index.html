@@ -134,7 +134,6 @@ grad.minFilter = grad.magFilter = THREE.LinearFilter; grad.needsUpdate = true;
 const mats = {};
 const M = (c) => mats[c] ??= new THREE.MeshToonMaterial({ color: c, gradientMap: grad });
 const glassMat = new THREE.MeshToonMaterial({ color: '#dfeaf3', gradientMap: grad, transparent: true, opacity: 0.55 });
-const winMat = glassMat.clone(); // 벽 창문 유리: 밤에 노란 불빛
 const shadeMat = new THREE.MeshToonMaterial({ color: '#f0deaa', gradientMap: grad }); // 전등갓: 밤에 켜짐
 const glowMat = new THREE.MeshBasicMaterial({ color: '#fff3c4' });
 let TAG = null; // 지금 짓는 소품이 어느 앱(선택 가능한 물건)인지
@@ -232,7 +231,7 @@ function wall(axis, fixed, a, b, h, holes = [], col = C.wall) {
     if (o[2] < 0.05) return;
     const w = o[1] - o[0], hh = o[3] - o[2], c = (o[0] + o[1]) / 2, y = (o[2] + o[3]) / 2;
     const P = (dx, dy, sw, sh, mat, th = 0.05) => axis === 'x' ? add(world, box(sw, sh, th), mat, c + dx, y + dy, fixed) : add(world, box(th, sh, sw), mat, fixed, y + dy, c + dx);
-    P(0, 0, w, hh, winMat, 0.04); P(0, 0, 0.05, hh, C.wood, 0.08); P(0, 0, w, 0.05, C.wood, 0.08);
+    P(0, 0, w, hh, glassMat, 0.04); P(0, 0, 0.05, hh, C.wood, 0.08); P(0, 0, w, 0.05, C.wood, 0.08);
     P(0, hh / 2, w + 0.1, 0.07, C.wood, 0.12); P(0, -hh / 2, w + 0.14, 0.07, C.wood, 0.2);
     P(-w / 2, 0, 0.07, hh, C.wood, 0.12); P(w / 2, 0, 0.07, hh, C.wood, 0.12);
   });
@@ -388,8 +387,8 @@ if (!furn('wall_panel', -2.91, 4.75, Math.PI / 2, 0.05)) {
 add(P, box(0.04, 2.3, 3.3), C.blue, -2.91, 1.2, 4.75); // 파란 벽면
 }
 rug(-1.5, 4.85, 2.0, 2.3, C.blue, C.blueD);
-TAG = 'screening';
-// 종목 스크리너: 책상 + 차트 모니터
+TAG = 'chartjet';
+// cHart Jet: 책상 + 차트 모니터
 const chart = canvasMat(256, 160, (c, w, h) => {
   c.fillStyle = '#2f3a4c'; c.fillRect(0, 0, w, h);
   for (let i = 0; i < 18; i++) { const x = 12 + i * 13, up = Math.sin(i * 1.3) > -0.2, y = 110 - i * 3.5 - Math.sin(i) * 12; c.fillStyle = up ? '#8fd3a8' : '#f1a38f'; c.fillRect(x, y - 14, 7, 22); c.fillRect(x + 3, y - 22, 1, 38); }
@@ -400,7 +399,7 @@ add(P, box(0.7, 0.06, 1.5), C.woodL, -2.55, 0.74, 4.2); add(P, box(0.66, 0.7, 0.
 }
 if (!FURN.screening_desk) add(P, box(0.07, 0.5, 0.9), C.ink, -2.72, 1.1, 4.2); add(P, box(0.02, 0.43, 0.82), chart, -2.68, 1.1, 4.2);
 if (!FURN.screening_desk) { add(P, box(0.06, 0.2, 0.06), C.ink, -2.75, 0.86, 4.2); add(P, box(0.2, 0.025, 0.6), '#d8d4cc', -2.35, 0.78, 4.2); } lamp(-2.7, 0.77, 3.65);
-ob(-2.92, -2.2, 3.45, 4.95); regApp('screening', [-1.5, 4.2], -Math.PI / 2, [-2.55, 0.8, 4.2, 0.8, 1.6, 1.6]);
+ob(-2.92, -2.2, 3.45, 4.95); regApp('chartjet', [-1.5, 4.2], -Math.PI / 2, [-2.55, 0.8, 4.2, 0.8, 1.6, 1.6]);
 TAG = 'daw';
 // DAW: 장 위 믹서 + 스피커
 if (!furn('daw_cabinet', -2.6, 5.8, Math.PI / 2)) {
@@ -444,18 +443,23 @@ add(P, cyl(0.015, 0.02, 0.3, 6), C.goldD, -0.32, 0.57, 5.2); add(P, cyl(0.05, 0.
 ob(-0.62, -0.02, 4.9, 5.3); if (AMP) ob(-0.47, -0.17, 5.37, 5.67); regApp('megaphone', [-0.95, 5.1], Math.PI / 2, [-0.32, 0.4, 5.1, 0.7, 0.9, 0.6]);
 if (!FURN.screening_desk) { add(P, cyl(0.17, 0.17, 0.05, 14), C.blueD, -1.9, 0.45, 4.2); add(P, cyl(0.03, 0.03, 0.44, 6), C.ink, -1.9, 0.22, 4.2); } TAG = null;
 plant(-0.3, 6.2, 0.8);
-TAG = 'chartjet';
-// cHart Jet: DAW 장 위 벽걸이 차트 화면 (모델 chart_display가 생기면 테두리를 바꿔 끼움, 화면 그림은 그대로)
-const jetChart = canvasMat(256, 160, (c, w, h) => {
-  c.fillStyle = '#26324a'; c.fillRect(0, 0, w, h);
-  c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = 1; for (let y = 30; y < h; y += 30) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
-  for (let i = 0; i < 20; i++) { const x = 12 + i * 11, y = 122 - i * 3 - Math.sin(i * 0.9) * 14, up = Math.cos(i * 1.7) > -0.3; c.fillStyle = up ? '#8fd3a8' : '#f1a38f'; c.fillRect(x, y - 10, 6, 16); c.fillRect(x + 2.5, y - 17, 1, 30); }
-  c.strokeStyle = '#f0deaa'; c.lineWidth = 2; c.beginPath(); c.moveTo(16, 146); c.lineTo(224, 50); c.stroke(); // 작도한 추세선
-  c.fillStyle = '#fbf8f0'; c.beginPath(); c.moveTo(244, 14); c.lineTo(212, 28); c.lineTo(222, 32); c.lineTo(220, 44); c.lineTo(228, 35); c.lineTo(236, 39); c.closePath(); c.fill(); // 종이비행기(제트)
+TAG = 'screening';
+// 종목 스크리너: DAW 장 위 벽걸이 TV (뉴스 화면)
+const newsTv = canvasMat(256, 160, (c, w, h) => {
+  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#2d4a78'); g.addColorStop(1, '#1d2f52'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(255,255,255,.08)'; for (let x = 150; x < w; x += 18) c.fillRect(x, 18, 10, 92); // 뒤 화면 무늬
+  c.fillStyle = '#3a3739'; c.beginPath(); c.ellipse(92, 132, 46, 34, 0, Math.PI, 0); c.fill(); // 앵커 어깨(양복)
+  c.fillStyle = '#fbf8f0'; c.beginPath(); c.moveTo(84, 100); c.lineTo(100, 100); c.lineTo(92, 118); c.closePath(); c.fill(); // 셔츠
+  c.fillStyle = '#f1c7a4'; c.beginPath(); c.arc(92, 76, 19, 0, Math.PI * 2); c.fill(); // 얼굴
+  c.fillStyle = '#49536d'; c.beginPath(); c.arc(92, 70, 20, Math.PI, 0); c.fill(); // 머리
+  c.fillStyle = '#e4494e'; c.fillRect(10, 10, 46, 18); c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText('NEWS', 15, 24); // 방송 로고
+  c.fillStyle = '#e4494e'; c.fillRect(0, 118, w, 20); c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.fillText('LIVE', 8, 133);
+  c.fillStyle = 'rgba(255,255,255,.85)'; [[46, 90], [144, 70], [222, 30]].forEach(([x, l]) => c.fillRect(x, 125, l, 6)); // 아래 자막 띠
+  c.fillStyle = '#f0deaa'; c.fillRect(0, 138, w, 22); c.fillStyle = '#3a3739'; [[10, 60], [80, 100], [190, 56]].forEach(([x, l]) => c.fillRect(x, 146, l, 5)); // 흐르는 시세 띠
 });
-if (!furn('chart_display', -2.86, 5.75, Math.PI / 2, 1.47)) add(P, box(0.06, 0.62, 0.98), C.ink, -2.86, 1.78, 5.75); // 화면 테두리
-add(P, box(0.02, 0.54, 0.9), jetChart, -2.82, 1.78, 5.75);
-regApp('chartjet', [-1.95, 5.75], -Math.PI / 2, [-2.82, 1.78, 5.75, 0.3, 0.72, 1.05]);
+if (!furn('chart_display', -2.86, 5.75, Math.PI / 2, 1.47)) add(P, box(0.06, 0.62, 0.98), C.ink, -2.86, 1.78, 5.75); // TV 테두리
+add(P, box(0.02, 0.54, 0.9), newsTv, -2.82, 1.78, 5.75);
+regApp('screening', [-1.95, 5.75], -Math.PI / 2, [-2.82, 1.78, 5.75, 0.3, 0.72, 1.05]);
 
 section(0);
 // ================= 딸 방 x -3~2, z -7~-3 =================
@@ -855,7 +859,6 @@ const roomLights = [[-5.75, 0], [-4.75, 4.75], [-0.5, -5], [0, 0], [4.75, -1.25]
   const l = new THREE.PointLight('#ffd59a', 2.5, 5.5, 1); l.position.set(x, 2.2, z); l.visible = false; scene.add(l); return l; });
 function setHouseLights(on) {
   roomLights.forEach(l => { l.visible = on; });
-  winMat.emissive.set(on ? '#ffc65c' : '#000000'); winMat.emissiveIntensity = on ? 0.9 : 0; winMat.opacity = on ? 0.85 : 0.55;
   shadeMat.emissive.set(on ? '#ffcc66' : '#000000'); shadeMat.emissiveIntensity = on ? 0.8 : 0;
 }
 const isNight = () => { const h = new Date().getHours(); return h >= 19 || h < 6; };
