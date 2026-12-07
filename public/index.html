@@ -719,10 +719,12 @@ const sea = new THREE.Group(); scene.add(sea);
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
+      // 파도 하나: 마루는 뾰족하고 골은 넓게(제곱), 마루 앞쪽이 가파르게 진행 방향으로 기울게(위상 비틀기)
+      float wave(vec2 p, vec2 d, float k, float sp){ float ph = dot(p, normalize(d)) * k + t * sp; ph -= 0.45 * cos(ph); float s = 0.5 + 0.5 * sin(ph); return s * s * 2. - 0.75; }
       void main(){
         vec4 w = modelMatrix * vec4(position, 1.);
-        // 방향이 다른 사인파 넷을 겹치고, 큰 노이즈로 곳마다 물결 세기를 달리해 같은 모양이 되풀이되지 않게
-        float h = sin(w.x * 0.9 + w.z * 0.4 + t * 1.1) * 0.45 + sin(w.z * 1.3 - w.x * 0.5 + t * 1.5) * 0.27 + sin((w.x + w.z) * 2.2 + t * 2.3) * 0.18 + sin(w.x * 0.37 - w.z * 0.83 + t * 0.8) * 0.3;
+        // 방향이 다른 파도 넷을 겹치고, 큰 노이즈로 곳마다 물결 세기를 달리해 같은 모양이 되풀이되지 않게
+        float h = wave(w.xz, vec2(0.9, 0.4), 0.99, 1.1) * 0.45 + wave(w.xz, vec2(-0.5, 1.3), 1.39, 1.5) * 0.27 + wave(w.xz, vec2(1., 1.), 3.11, 2.3) * 0.18 + wave(w.xz, vec2(0.37, -0.83), 0.91, 0.8) * 0.3;
         h *= 0.5 + 0.9 * vnoise(w.xz * 0.06 + t * 0.03);
         vec2 e = hsz - abs(position.xy); float edge = smoothstep(0., 1.5, min(e.x, e.y));
         vH = h * edge; w.y += vH * amp; vP = w.xz;
@@ -731,6 +733,7 @@ const sea = new THREE.Group(); scene.add(sea);
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
+      float wave(vec2 p, vec2 d, float k, float sp){ float ph = dot(p, normalize(d)) * k + t * sp; ph -= 0.45 * cos(ph); float s = 0.5 + 0.5 * sin(ph); return s * s * 2. - 0.75; }
       float caustic(vec2 uv){ // 물속 바닥에 비친 그물 무늬 빛
         vec2 p = mod(uv * 6.28318, 6.28318) - 250., i = p; float c = 1.;
         for (int n = 0; n < 4; n++) { float tt = t * 0.35 * (1. - 3.5 / float(n + 1)); i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
@@ -742,13 +745,25 @@ const sea = new THREE.Group(); scene.add(sea);
         float k1 = caustic(vP * sc + wv * 1.2), k2 = caustic(mat2(0.8, -0.6, 0.6, 0.8) * vP * sc * 0.71 + vec2(3.1, 7.7) - wv);
         float k = mix(k1, k2, smoothstep(0.3, 0.7, vnoise(vP * 0.05 + 9.))) * (0.55 + 0.7 * vnoise(vP * 0.035 + 4.));
         vec3 col = mix(base, hi, k * 0.85); float a = 0.1 + k * 0.5;
-        if (amp > 0.) { // 카툰 셰이딩처럼 물결 마루는 밝게, 골은 진하게 두 단계로 끊어 칠함
-          float crest = step(0.55, vH), trough = step(vH, -0.55);
-          col = mix(col, hi, crest * 0.35); a += crest * 0.12;
-          col = mix(col, base * 0.75, trough * 0.5); a += trough * 0.1;
-          // 해안: 섬에 가까울수록 얕은 물 색, 해안 쪽으로 밀려오며 끊어지는 거품 띠, 물가에 붙은 거품
+        if (amp > 0.) {
           vec2 su = (vP - shoreBox.xy) / shoreBox.z;
           float d = (su.x < 0. || su.y < 0. || su.x > 1. || su.y > 1.) ? 6. : texture2D(shoreTex, su).r * 6.;
+          // 깊이: 섬에서 멀어질수록 짙은 파랑, 경계는 노이즈로 구불구불하게 세 단계로 끊어 칠함
+          float far = max(d, length(vP) - 10.) + (vnoise(vP * 0.12) - 0.5) * 4.;
+          float t1 = step(6., far), t2 = step(14., far);
+          col = mix(col, vec3(0.05, 0.56, 0.76), t1 * 0.6); a = mix(a, max(a, 0.35), t1);
+          col = mix(col, vec3(0.03, 0.40, 0.64), t2 * 0.6); a = mix(a, max(a, 0.5), t2);
+          // 물결: 골은 진하게, 마루에는 바람 방향으로 길쭉하고 끝이 가는 밝은 물결 선(바람 방향으로 늘린 노이즈로 끊음)
+          vec2 wd = normalize(vec2(0.9, 0.4)), wp = vec2(-wd.y, wd.x);
+          // 물결 높이를 정점 사이 보간 대신 화소마다 다시 계산해 먼 바다(성긴 격자)에서도 모양이 각지지 않게
+          float hf = (wave(vP, vec2(0.9, 0.4), 0.99, 1.1) * 0.45 + wave(vP, vec2(-0.5, 1.3), 1.39, 1.5) * 0.27 + wave(vP, vec2(1., 1.), 3.11, 2.3) * 0.18 + wave(vP, vec2(0.37, -0.83), 0.91, 0.8) * 0.3)
+            * (0.5 + 0.9 * vnoise(vP * 0.06 + t * 0.03));
+          float na = vnoise(vec2(dot(vP, wd) * 0.22 - t * 0.12, dot(vP, wp) * 4.5));
+          float trough = step(hf, -0.45);
+          col = mix(col, base * 0.75, trough * 0.45); a += trough * 0.1;
+          float crest = step(0.98, hf * 0.5 + na * 0.8);
+          col = mix(col, hi, crest * 0.75); a = mix(a, 0.8, crest * 0.7);
+          // 해안: 섬에 가까울수록 얕은 물 색, 해안 쪽으로 밀려오며 끊어지는 거품 띠, 물가에 붙은 거품
           float sh = 1. - smoothstep(0., 3.5, d);
           col = mix(col, vec3(0.78, 0.97, 0.93), sh * 0.55); a = max(a, sh * 0.45);
           float n = vnoise(vP * 1.7 + t * 0.2);
