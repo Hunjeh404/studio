@@ -735,7 +735,7 @@ const sea = new THREE.Group(); scene.add(sea);
     uniforms: { night: { value: 0 }, shoreTex: { value: shoreTex }, shoreBox: { value: new THREE.Vector3(-SB, -SB, 2 * SB) }, t: { value: 0 }, sc: { value: 0.2 }, base: { value: new THREE.Color('#12bcd8') }, hi: { value: new THREE.Color('#ffffff') }, amp: { value: 0.045 }, hsz: { value: new THREE.Vector2(W / 2, D / 2) } },
     // 물결: 사인파 셋을 겹쳐 수면을 오르내리게 함, 바다 가장자리 1.5m는 0으로 줄여 물 상자 윗면과 맞춤
     vertexShader: `uniform float t, amp; uniform vec2 hsz; varying vec2 vP; varying float vH;
-      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float hash(vec2 p){ vec3 q = fract(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } // sin 없는 난수: 휴대폰 GPU에서 좌표가 커도 무늬가 깨지지 않게
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
       // 파도 하나: 마루는 뾰족하고 골은 넓게(제곱), 마루 앞쪽이 가파르게 진행 방향으로 기울게(위상 비틀기)
@@ -749,14 +749,15 @@ const sea = new THREE.Group(); scene.add(sea);
         vH = h * edge; w.y += vH * amp; vP = w.xz;
         gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform float t, sc, amp, night; uniform vec3 base, hi, shoreBox; uniform sampler2D shoreTex; varying vec2 vP; varying float vH;
-      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float hash(vec2 p){ vec3 q = fract(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } // sin 없는 난수: 휴대폰 GPU에서 좌표가 커도 무늬가 깨지지 않게
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
       float wave(vec2 p, vec2 d, float k, float sp){ float ph = dot(p, normalize(d)) * k + t * sp; ph -= 0.45 * cos(ph); float s = 0.5 + 0.5 * sin(ph); return s * s * 2. - 0.75; }
+      float fbm(vec2 p){ return vnoise(p) * 0.57 + vnoise(p * 2. + 5.2) * 0.29 + vnoise(p * 4. + 1.7) * 0.14; } // 노이즈 세 겹
       vec3 sky(vec2 p){ // 밤: 수면에 비친 밤하늘(은하수 띠 + 반짝이는 별), 카툰처럼 단계로 끊어 칠함
         vec3 c = vec3(0.02, 0.05, 0.15);
         vec2 bd = normalize(vec2(1., -0.7)); float x = dot(p, vec2(-bd.y, bd.x)) - 11.; // 띠가 섬 앞(화면 아래쪽) 물을 지나가게
-        float band = exp(-x * x / 60.) * (0.4 + 0.9 * (vnoise(p * 0.18) * 0.6 + vnoise(p * 0.5) * 0.4));
+        float band = exp(-x * x / 60.) * (0.4 + 0.9 * fbm(p * 0.22)); // 겹친 노이즈로 성운 같은 결, 칠은 아래처럼 단계로 끊음
         c = mix(c, vec3(0.22, 0.20, 0.45), step(0.35, band) * 0.8);
         c = mix(c, vec3(0.55, 0.55, 0.80), step(0.7, band) * 0.7);
         c = mix(c, vec3(0.04, 0.06, 0.17), step(0.75, vnoise(p * 0.35 + 7.)) * step(0.5, band) * 0.6);
@@ -770,9 +771,11 @@ const sea = new THREE.Group(); scene.add(sea);
         c /= 4.; c = 1.17 - pow(c, 1.4); return clamp(pow(abs(c), 8.), 0., 1.); }
       void main(){
         // 빛 무늬: 크기·각도가 다른 두 겹을 큰 노이즈로 섞고 비틀어 5m마다 되풀이되는 티가 나지 않게
-        vec2 wv = vec2(vnoise(vP * 0.09), vnoise(vP * 0.09 + 17.3)) - 0.5;
-        float k1 = caustic(vP * sc + wv * 1.2), k2 = caustic(mat2(0.8, -0.6, 0.6, 0.8) * vP * sc * 0.71 + vec2(3.1, 7.7) - wv);
-        float k = mix(k1, k2, smoothstep(0.3, 0.7, vnoise(vP * 0.05 + 9.))) * (0.55 + 0.7 * vnoise(vP * 0.035 + 4.));
+        float k = 0.;
+        if (night < 0.5) { // 밤에는 빛 무늬가 안 보이므로 계산을 건너뜀
+          vec2 wv = vec2(vnoise(vP * 0.09), vnoise(vP * 0.09 + 17.3)) - 0.5;
+          float k1 = caustic(vP * sc + wv * 1.2), k2 = caustic(mat2(0.8, -0.6, 0.6, 0.8) * vP * sc * 0.71 + vec2(3.1, 7.7) - wv);
+          k = mix(k1, k2, smoothstep(0.3, 0.7, vnoise(vP * 0.05 + 9.))) * (0.55 + 0.7 * vnoise(vP * 0.035 + 4.)); }
         vec3 col = mix(base, hi, k * 0.85); float a = 0.1 + k * 0.5;
         if (amp > 0.) {
           vec2 su = (vP - shoreBox.xy) / shoreBox.z;
@@ -787,11 +790,11 @@ const sea = new THREE.Group(); scene.add(sea);
           // 물결 높이를 정점 사이 보간 대신 화소마다 다시 계산해 먼 바다(성긴 격자)에서도 모양이 각지지 않게
           float hf = (wave(vP, vec2(0.9, 0.4), 0.99, 1.1) * 0.45 + wave(vP, vec2(-0.5, 1.3), 1.39, 1.5) * 0.27 + wave(vP, vec2(1., 1.), 3.11, 2.3) * 0.18 + wave(vP, vec2(0.37, -0.83), 0.91, 0.8) * 0.3)
             * (0.5 + 0.9 * vnoise(vP * 0.06 + t * 0.03)) * (1. - 0.7 * night);
-          float na = vnoise(vec2(dot(vP, wd) * 0.22 - t * 0.12, dot(vP, wp) * 4.5));
           float trough = step(hf, -0.45);
           col = mix(col, base * 0.75, trough * 0.45); a += trough * 0.1;
-          float crest = step(0.98, hf * 0.5 + na * 0.8) * (1. - night);
-          col = mix(col, hi, crest * 0.75); a = mix(a, 0.8, crest * 0.7);
+          if (night < 0.5) { float na = vnoise(vec2(dot(vP, wd) * 0.22 - t * 0.12, dot(vP, wp) * 4.5));
+            float crest = step(0.98, hf * 0.5 + na * 0.8);
+            col = mix(col, hi, crest * 0.75); a = mix(a, 0.8, crest * 0.7); }
           // 해안: 섬에 가까울수록 얕은 물 색, 해안 쪽으로 밀려오며 끊어지는 거품 띠, 물가에 붙은 거품
           float sh = 1. - smoothstep(0., 3.5, d);
           col = mix(col, vec3(0.78, 0.97, 0.93), sh * 0.55); a = max(a, sh * 0.45);
@@ -799,7 +802,9 @@ const sea = new THREE.Group(); scene.add(sea);
           float rim = step(d + (n - 0.5) * 0.4, 0.3);
           float band = step(0.88, fract(d * 0.6 + t * 0.25 + n * 0.3)) * (1. - smoothstep(0.5, 2.2, d)) * step(0.42, vnoise(vP * 2.3 - t * 0.3));
           // 밤: 잔잔한 수면에 은하수가 비침(물결 따라 살짝 일렁임), 얕은 물가만 조금 밝게
-          if (night > 0.) { vec3 nc = mix(sky(vP + vec2(hf * 0.25, hf * 0.15)), vec3(0.10, 0.24, 0.30), sh * 0.6);
+          if (night > 0.) { // 흘러가는 겹친 노이즈만큼 비춰 볼 자리를 흔들어 별·은하수가 잔물결 따라 잘게 일렁이게
+            vec2 rp = vec2(fbm(vP * 0.9 + vec2(t * 0.3, t * 0.5)), fbm(vP * 1.8 - t * 0.4)) - 0.5;
+            vec3 nc = mix(sky(vP + rp * vec2(0.5, 0.3) + vec2(hf * 0.12, hf * 0.08)), vec3(0.10, 0.24, 0.30), sh * 0.6);
             col = mix(col, nc, night); a = mix(a, 0.9, night); band *= 1. - 0.6 * night; }
           float foam = max(rim, band);
           col = mix(col, mix(vec3(1.), vec3(0.62, 0.70, 0.85), night), foam); a = mix(a, 0.95, foam); }
