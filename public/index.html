@@ -115,6 +115,7 @@ const APPS = [
   { id: 'ace-season', name: '에이스의 계절', room: '안방', url: 'https://ace-season.netlify.app/' },
   { id: 'player', name: '음원재생기', room: '안방', url: GH + 'player/' },
   { id: 'phonics', name: '파닉스 음원', room: '안방', url: 'https://kaylastudio.web.app/phonics/' },
+  { id: 'concert', name: '콘서트 좌석', room: '안방', url: 'https://hunjeh404.github.io/music/concert/' },
   { id: 'tower-typing', name: '천 갈래 탑 타자', room: '아이방', url: 'https://tower-typing.netlify.app/' },
   { id: 'greek-myth-map', name: '그리스 신화', room: '아이방', url: GH + 'greek-myth-map/' },
   { id: 'english', name: '영어 읽기', room: '아이방', url: GH + 'english/' },
@@ -397,6 +398,15 @@ if (!furn('bed_bench', -6.0, -0.95, Math.PI / 2)) {
 add(P, box(0.42, 0.42, 1.3), C.woodL, -6.0, 0.21, -0.95); add(P, box(0.43, 0.06, 0.5), C.lav, -6.0, 0.44, -0.75);
 }
 ob(-6.23, -5.77, -1.62, -0.28); TAG = null;
+TAG = 'concert';
+// 콘서트 좌석: 작은 원탁 위 공연장 모형 (무대 + 부채꼴 객석, 가운데 내 자리 금색)
+if (!furn('concert_table', -3.75, 1.5)) {
+add(P, cyl(0.36, 0.36, 0.05, 20), C.wood, -3.75, 0.62, 1.5); add(P, cyl(0.05, 0.07, 0.6, 10), C.woodD, -3.75, 0.3, 1.5); add(P, cyl(0.2, 0.22, 0.03, 14), C.woodD, -3.75, 0.015, 1.5);
+add(P, box(0.18, 0.08, 0.36), C.navy, -3.95, 0.69, 1.5); add(P, box(0.03, 0.2, 0.36), C.salmonD, -4.03, 0.79, 1.5);
+[0.17, 0.25, 0.33].forEach((r, i) => { for (let k = -3; k <= 3; k++) { const t = k * 0.24; const gold = i === 1 && k === 0;
+  add(P, box(0.045, 0.045 + i * 0.02, 0.045), gold ? C.goldD : [C.salmon, C.lav, C.mint][i], -3.95 + Math.cos(t) * r, 0.67 + i * 0.01, 1.5 + Math.sin(t) * r); } });
+}
+ob(-4.13, -3.37, 1.12, 1.88); regApp('concert', [-4.6, 1.5], Math.PI / 2, [-3.75, 0.5, 1.5, 0.8, 1.0, 0.8]);
 plant(-3.45, 2.5, 1.1); plant(-8.15, 2.55, 0.9);
 
 // ================= 아빠 작업실 x -6.5~-3, z 3~6.5 (아래 좌표는 x -3~0 기준, 통째로 -3.5 이동) =================
