@@ -119,7 +119,7 @@ const APPS = [
   { id: 'tower-typing', name: '천 갈래 탑 타자', room: '아이방', url: 'https://tower-typing.netlify.app/' },
   { id: 'greek-myth-map', name: '그리스 신화', room: '아이방', url: GH + 'greek-myth-map/' },
   { id: 'english', name: '영어 읽기', room: '아이방', url: GH + 'english/' },
-  { id: 'mock', name: '국어 모의고사', room: '아이방', url: GH + 'mock/' },
+  { id: 'reading', name: '뉴스 읽기', room: '아이방', url: GH + 'reading/' },
   { id: 'chopin', name: '쇼팽 왈츠', room: '거실', url: GH + 'music/chopin-waltz14/' },
   { id: 'metronome', name: '메트로놈', room: '거실', url: GH + 'met4kayla/' },
   { id: 'duolingo', name: '듀오링고', room: '거실', url: 'https://www.duolingo.com/' },
@@ -520,8 +520,8 @@ add(P, sph(0.05), C.gold, 1.05, 1.76, -6.7); add(P, ball(0.09), C.leafD, 0.9, 0.
 add(P, box(0.42, 0.15, 0.32), C.ink, 0.7, 0.68, -6.5); add(P, box(0.3, 0.2, 0.02), C.white, 0.7, 0.84, -6.6);
 }
 ob(0.45, 1.25, -6.95, -6.28); regApp('tower-typing', [0.8, -5.65], Math.PI, [0.9, 0.9, -6.6, 0.9, 1.8, 0.8]);
-TAG = 'mock';
-// 국어 모의고사: 공부 책상 (오른쪽 낮은 벽 앞)
+TAG = 'reading';
+// 뉴스 읽기: 공부 책상 (오른쪽 낮은 벽 앞)
 if (!furn('study_desk', 1.6, -4.65, -Math.PI / 2)) {
 add(P, box(0.6, 0.06, 1.1), C.woodL, 1.6, 0.72, -4.65); [-5.15, -4.15].forEach(z => add(P, box(0.56, 0.7, 0.05), C.wood, 1.6, 0.35, z));
 add(P, box(0.34, 0.015, 0.24), C.white, 1.55, 0.76, -4.85); add(P, box(0.34, 0.015, 0.24), C.white, 1.55, 0.76, -4.6);
@@ -530,7 +530,7 @@ add(P, box(0.4, 0.05, 0.4), C.wood, 1.05, 0.45, -4.65); add(P, box(0.05, 0.45, 0
 [[0.88, -4.82], [1.22, -4.82], [0.88, -4.48], [1.22, -4.48]].forEach(([x, z]) => add(P, box(0.04, 0.45, 0.04), C.woodD, x, 0.22, z));
 }
 lamp(1.75, 0.75, -5.05);
-ob(1.28, 1.92, -5.22, -4.08); ob(0.83, 1.27, -4.87, -4.43); regApp('mock', [0.45, -4.0], -Math.PI / 4, [1.5, 0.6, -4.65, 0.8, 1.2, 1.2]);
+ob(1.28, 1.92, -5.22, -4.08); ob(0.83, 1.27, -4.87, -4.43); regApp('reading', [0.45, -4.0], -Math.PI / 4, [1.5, 0.6, -4.65, 0.8, 1.2, 1.2]);
 TAG = 'english';
 // 영어 읽기: 바닥 방석 + 펼친 그림책 + 알파벳 블록
 if (!furn('english_mat', -2.36, -4.91)) {
