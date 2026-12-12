@@ -190,7 +190,7 @@ function canvasMat(w, h, draw) {
 const FURN = {}, furnMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad });
 await Promise.all(['sofa', 'armchair', 'piano', 'piano_bench', 'metronome', 'round_table', 'low_bookshelf', 'bird_plush', 'garden_bench', 'tea_table', 'garden_chair',
   'master_bed', 'window_curtain', 'kid_curtain', 'dresser', 'uniform_rack', 'player_table', 'phonics_corner', 'bed_bench', 'screening_desk', 'daw_cabinet',
-  'synth_stand', 'lyric_screen', 'tube_amp_mic', 'wall_panel', 'kid_bed', 'laurel_bookshelf', 'tower_typewriter', 'study_desk', 'english_mat', 'front_door',
+  'concert_table', 'synth_stand', 'lyric_screen', 'tube_amp_mic', 'wall_panel', 'kid_bed', 'laurel_bookshelf', 'tower_typewriter', 'study_desk', 'english_mat', 'front_door',
   'bathtub', 'brush_sink', 'wardrobe', 'standing_mirror', 'stage_platform', 'garden_gate', 'word_maze_board', 'chart_display',
   'palm_tree', 'deck_railing', 'pier_section', 'pier_end_posts', 'tropical_bush', 'fish', 'fish_tail', 'ray'].map(k =>
   import(`./furn/${k}.js`).then(mod => new Promise(ok => new GLTFLoader().parse(Uint8Array.from(atob(mod.default), c => c.charCodeAt(0)).buffer, '',
@@ -400,13 +400,13 @@ add(P, box(0.42, 0.42, 1.3), C.woodL, -6.0, 0.21, -0.95); add(P, box(0.43, 0.06,
 ob(-6.23, -5.77, -1.62, -0.28); TAG = null;
 TAG = 'concert';
 // 콘서트 좌석: 작은 원탁 위 공연장 모형 (무대 + 부채꼴 객석, 가운데 내 자리 금색)
-if (!furn('concert_table', -3.75, 1.5)) {
-add(P, cyl(0.36, 0.36, 0.05, 20), C.wood, -3.75, 0.62, 1.5); add(P, cyl(0.05, 0.07, 0.6, 10), C.woodD, -3.75, 0.3, 1.5); add(P, cyl(0.2, 0.22, 0.03, 14), C.woodD, -3.75, 0.015, 1.5);
-add(P, box(0.18, 0.08, 0.36), C.navy, -3.95, 0.69, 1.5); add(P, box(0.03, 0.2, 0.36), C.salmonD, -4.03, 0.79, 1.5);
+if (!furn('concert_table', -4.1, 1.5, Math.PI / 4)) {
+add(P, cyl(0.36, 0.36, 0.05, 20), C.wood, -4.1, 0.62, 1.5); add(P, cyl(0.05, 0.07, 0.6, 10), C.woodD, -4.1, 0.3, 1.5); add(P, cyl(0.2, 0.22, 0.03, 14), C.woodD, -4.1, 0.015, 1.5);
+add(P, box(0.18, 0.08, 0.36), C.navy, -4.3, 0.69, 1.5); add(P, box(0.03, 0.2, 0.36), C.salmonD, -4.38, 0.79, 1.5);
 [0.17, 0.25, 0.33].forEach((r, i) => { for (let k = -3; k <= 3; k++) { const t = k * 0.24; const gold = i === 1 && k === 0;
-  add(P, box(0.045, 0.045 + i * 0.02, 0.045), gold ? C.goldD : [C.salmon, C.lav, C.mint][i], -3.95 + Math.cos(t) * r, 0.67 + i * 0.01, 1.5 + Math.sin(t) * r); } });
+  add(P, box(0.045, 0.045 + i * 0.02, 0.045), gold ? C.goldD : [C.salmon, C.lav, C.mint][i], -4.3 + Math.cos(t) * r, 0.67 + i * 0.01, 1.5 + Math.sin(t) * r); } });
 }
-ob(-4.13, -3.37, 1.12, 1.88); regApp('concert', [-4.6, 1.5], Math.PI / 2, [-3.75, 0.5, 1.5, 0.8, 1.0, 0.8]);
+ob(-4.48, -3.72, 1.12, 1.88); regApp('concert', [-4.95, 1.5], Math.PI / 2, [-4.1, 0.5, 1.5, 0.8, 1.0, 0.8]);
 plant(-3.45, 2.5, 1.1); plant(-8.15, 2.55, 0.9);
 
 // ================= 아빠 작업실 x -6.5~-3, z 3~6.5 (아래 좌표는 x -3~0 기준, 통째로 -3.5 이동) =================
