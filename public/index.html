@@ -1136,11 +1136,11 @@ const store = { get(k, d) { try { const v = localStorage.getItem('house:' + k); 
 let acct = store.get('account', 'dad');
 let hero = null;
 function animalOf(a) { const k = store.get('animal:' + a, ACCOUNTS[a].animal); return animalOk(k, a) ? k : ACCOUNTS[a].animal; }
-// 블렌더로 만든 캐릭터(GLB). 있는 종류는 파일을 불러와 바꿔 끼우고, 없는 종류는 기존 모양을 씀
+// 캐릭터 모델(GLB). 있는 종류는 파일을 불러와 바꿔 끼우고, 없는 종류는 기존 모양을 씀
 const GLB_KINDS = new Set(Object.keys(ANIMALS));
 const charGrad = new THREE.DataTexture(new Uint8Array([222, 248, 255]), 3, 1, THREE.RedFormat); charGrad.minFilter = charGrad.magFilter = THREE.NearestFilter; charGrad.needsUpdate = true;
 const glbCache = {};
-const CHAR_V = '20261120-6'; // 캐릭터 파일을 바꾸면 이 값도 바꿔서 브라우저 캐시(1시간)를 건너뜀
+const CHAR_V = '20261214-1'; // 캐릭터 파일을 바꾸면 이 값도 바꿔서 브라우저 캐시(1시간)를 건너뜀
 function loadGlb(kind) {
   // 모델은 chars/<종류>.js 안에 base64로 들어 있음 (아티팩트가 .glb를 직접 못 올려서)
   return glbCache[kind] ??= import(`./chars/${kind}.js?v=${CHAR_V}`).then(m => new Promise((ok, no) => {
@@ -1149,7 +1149,7 @@ function loadGlb(kind) {
   }));
 }
 function rigFromGlb(src) {
-  const m = cloneSkinned(src); // 뼈대로 몸이 휘는 모델(훈제)도 뼈까지 같이 복제
+  const m = cloneSkinned(src); // 뼈대로 몸이 휘는 모델도 뼈까지 같이 복제
   m.traverse(o => { if (o.isMesh) { const map = o.material.map; const vc = !!o.geometry.attributes.color; o.material = new THREE.MeshToonMaterial(map ? { map, gradientMap: charGrad, emissive: 0x141414 } : vc ? { vertexColors: true, gradientMap: charGrad, emissive: 0x141414 } : { color: o.material.color.clone(), gradientMap: charGrad, emissive: 0x141414 }); /* 단색 재질(부리·눈·코)은 그 색 그대로 */ o.castShadow = true; o.receiveShadow = true; } });
   const J = {}; ['hip', 'head', 'armL', 'armR', 'legL', 'legR', 'tail'].forEach(n => { J[n] = m.getObjectByName(n); if (J[n]) J[n].userData.base = J[n].position.clone(); });
   m.scale.setScalar(0.92);
@@ -1160,9 +1160,9 @@ function spawnHero(x, z, face = 0) {
   const kind = animalOf(acct);
   hero = new THREE.Group(); hero.position.set(x, 0, z); hero.rotation.y = face; scene.add(hero); yaw = face;
   const proc = animal(kind); hero.add(proc); Object.assign(hero.userData, proc.userData, { rig: null });
-  if (GLB_KINDS.has(kind)) { // 예전 간이 모델은 감춰 두고, 블렌더 모델을 못 불러올 때만 보여줌
+  if (GLB_KINDS.has(kind)) { // 예전 간이 모델은 감춰 두고, GLB 모델을 못 불러올 때만 보여줌
     const me = hero; proc.visible = false;
-    loadGlb(kind).then(src => { if (hero !== me) return; const r = rigFromGlb(src); me.remove(proc); me.add(r.model); me.userData.rig = r.J; }).catch(() => { proc.visible = true; });
+    loadGlb(kind).then(src => { if (hero !== me) return; const r = rigFromGlb(src); me.remove(proc); me.add(r.model); me.userData.rig = r.J; me.userData.holdsPhone = kind === 'hoonjay'; }).catch(() => { proc.visible = true; });
   }
 }
 function guestInvited() { return LIVE ? guestUntil > Date.now() : Date.now() - store.get('invited', 0) < 12 * 3600e3; }
@@ -1554,7 +1554,7 @@ function step(dt) {
   let dy = yaw - hero.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); hero.rotation.y += dy * Math.min(1, dt * 12);
   walkT = moved ? walkT + dt * 11 : 0;
   const { body, arms, legs, rig } = hero.userData, s = Math.sin(walkT), now = performance.now() / 1000;
-  if (rig) { // 블렌더 캐릭터: 다리·팔 흔들기, 몸 통통, 꼬리 살랑
+  if (rig) { // GLB 캐릭터: 다리·팔 흔들기, 몸 통통, 꼬리 살랑
     const w = moved ? 1 : 0, J = rig;
     if (J.legL) J.legL.rotation.x = s * 0.55 * w; if (J.legR) J.legR.rotation.x = -s * 0.55 * w;
     if (J.armL) J.armL.rotation.x = -s * 0.5 * w; if (J.armR) J.armR.rotation.x = s * 0.5 * w;
@@ -1563,6 +1563,8 @@ function step(dt) {
     if (J.tail) J.tail.rotation.y = moved ? s * 0.3 : 0.25 * Math.sin(now * 1.6);
     const pk = hero.userData.pose?.it.kind;
     if (pk === 'sit') { if (J.legL) J.legL.rotation.x = -1.35; if (J.legR) J.legR.rotation.x = -1.35; if (J.armL) J.armL.rotation.x = -0.35; if (J.armR) J.armR.rotation.x = -0.35; }
+    // 훈제는 오른팔을 이미 들어 휴대폰을 쥐고 있어, 걷거나 앉을 때 얼굴에 닿지 않도록 움직임을 줄인다.
+    if (hero.userData.holdsPhone && J.armR) J.armR.rotation.x = s * 0.08 * w;
     if (pk === 'lie') { if (J.armL) J.armL.rotation.z = 0.5; if (J.armR) J.armR.rotation.z = -0.5; } else { if (J.armL) J.armL.rotation.z = 0; if (J.armR) J.armR.rotation.z = 0; }
   } else {
   body.position.y = moved ? Math.abs(s) * 0.05 : 0;
