@@ -119,7 +119,7 @@ export function familyActors({THREE,scene,camera,loadGlb,rigFromGlb,animate,allo
       }).catch(()=>{});
     }
     p.target.set(x,y,z);p.angle=angle;p.pose=pose;
-    p.badge.textContent=name(id)+({fish:' · 낚시',bug:' · 채집',farm:' · 농장'}[action]||'');
+    p.badge.textContent=name(id)+({fish:' · 낚시',tank:' · 수족관'}[action]||'');
   }
   const screen=new THREE.Vector3();
   function draw(dt,stage) {
