@@ -1,4 +1,4 @@
-import {species,coast,portrait,swim} from './angling.js?v=2';
+import {species,coast,portrait,swim} from './angling.js?v=3';
 export function aquarium({THREE:T,renderer},make,name){
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-5,5,3,-3,.1,40);
  cam.position.z=9;

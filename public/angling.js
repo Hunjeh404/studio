@@ -111,14 +111,9 @@ export function fishery(ctx,load,call,onTank){
  let state='',spot=-1,nearest=-1,version=0,elapsed=0,power=0,target=0,token,bite=0,wide=false,held=false;
  let speciesId,cm,tension,progress,fightTime,pull,over=0,slack=0,hard=0,beat=0,record=false;
  let make,rod,handle,float,fish,ringTime=99,splashPos=0;
- const markers=[],water=-.219;
+ const fx=ctx.waterFX,water=-.219;
  const line=new T.Line(new T.BufferGeometry().setFromPoints(Array.from({length:15},()=>V())),new T.LineBasicMaterial({color:0x344e50}));
  line.frustumCulled=false;root.add(line);
- const ringGeo=new T.RingGeometry(.94,1,56);ringGeo.rotateX(-Math.PI/2);
- function ring(g,col){
-   const m=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color:col,transparent:true,side:T.DoubleSide,depthWrite:false}));
-   g.add(m);return m;
- }
  function attachHandle(){
    handle=new T.Group();
    const brass=new T.MeshStandardMaterial({color:0xffc24f,roughness:.38});
@@ -136,50 +131,37 @@ export function fishery(ctx,load,call,onTank){
    }
    p.needsUpdate=true;
  }
- const aimRing=ring(root,0xffdc70),ripple=ring(root,0xffffff);
  const dropGeo=new T.SphereGeometry(.034,6,4),dropMat=new T.MeshBasicMaterial({color:0xe4ffff});
  const drops=Array.from({length:13},()=>{const d=new T.Mesh(dropGeo,dropMat);root.add(d);return d});
- function splash(z){ringTime=0;splashPos=z;tone(240,.18,.36)}
- const shadow=new T.MeshBasicMaterial({color:0x125664,transparent:true,opacity:.68,depthWrite:false});
- for(const [,x,z,a] of coast){
-   const g=new T.Group();g.position.set(x+Math.sin(a)*1.95,water,z+Math.cos(a)*1.95);
-   scene.add(g);g.visible=false;
-   const shapes=[];
-   for(let j=0;j<3;j++){
-     const school=new T.Group(),f=new T.Mesh(new T.SphereGeometry(1,10,7),shadow);
-     f.scale.set(.072,.016,.208);school.add(f);
-     const tail=new T.Mesh(new T.ConeGeometry(.085,.14,4),shadow);tail.rotation.x=Math.PI/2;tail.position.z=-.2;tail.scale.z=.2;school.add(tail);
-     g.add(school);shapes.push(school);
-   }
-   markers.push({g,shapes,waves:[ring(g,0xeaffff),ring(g,0xb3fffa)]});
+ function splash(z,x=0){
+   ringTime=0;splashPos=z;tone(240,.18,.36);
+   const a=root.rotation.y;
+   fx.impact.value.set(root.position.x+Math.sin(a)*z+Math.cos(a)*x,
+                       root.position.z+Math.cos(a)*z-Math.sin(a)*x,0);
  }
+ // Only nearby schools need simulation. Pass actual positions and headings to the water shader.
  function scan(time,hide){
-   let best=Infinity;nearest=-1;
+   let best=Infinity,count=0;nearest=-1;
    const p=player().hero.position;
-   markers.forEach(({g,shapes,waves},i)=>{
-     const [,x,z]=coast[i],d=Math.hypot(p.x-x,p.z-z);
-     if(state&&spot===i&&['ready','charge','flight','wait','bite'].includes(state)){
-       g.visible=true;
-       const len=1.55+target*4.5, angle=coast[i][3];
-       g.position.set(x+Math.sin(angle)*len,water,z+Math.cos(angle)*len);
-       for(const r of waves)r.visible=false;
-       shapes.forEach((s,j)=>{const a=time*(1.2+j*.27)+j*2.09;s.position.set(Math.sin(a)*.4,.005,Math.cos(a)*.31);s.rotation.y=a+Math.PI/2});
-       return;
+   for(let i=0;i<coast.length;i++){
+     const [,x,z,angle]=coast[i],d=Math.hypot(p.x-x,p.z-z);
+     const aiming=state&&spot===i&&['ready','charge','flight','wait','bite'].includes(state);
+     if(hide||(!aiming&&(state||d>=4.75)))continue;
+     if(!aiming&&d<best){nearest=i;best=d}
+     if(count>=fx.shoals.value.length)continue;
+     const range=aiming?1.55+target*4.5:1.95;
+     const cx=x+Math.sin(angle)*range,cz=z+Math.cos(angle)*range;
+     const weight=aiming?1:clamp((4.75-d)/1.3);
+     fx.shoals.value[count].set(cx,cz,weight*weight*(3-2*weight),i*3.87);
+     for(let j=0;j<3;j++){
+       const a=time*(.96+j*.173)+j*2.09+i*1.78;
+       const u=.44+.042*Math.sin(time*.73+j),v=.36+.04*Math.cos(time*.65+i);
+       const dx=Math.cos(a)*u,dz=-Math.sin(a)*v,n=Math.hypot(dx,dz);
+       fx.swimmers.value[count*3+j].set(cx+u*Math.sin(a),cz+v*Math.cos(a),dx/n,dz/n);
      }
-     const angle=coast[i][3];
-     g.position.set(x+Math.sin(angle)*1.95,water,z+Math.cos(angle)*1.95);
-     waves.forEach(r=>r.visible=true);
-     g.visible=!hide&&!state&&d<4.75;
-     if(!g.visible)return;
-     if(d<best){nearest=i;best=d}
-     waves.forEach((r,j)=>{
-       const u=(time*.54+j*.5)%1;r.scale.setScalar(.34+.65*u);r.material.opacity=(1-u)*.95;
-     });
-     shapes.forEach((s,j)=>{
-       const a=time*(1+j*.18)+j*2.09;
-       s.position.set(Math.sin(a)*.44,.005,Math.cos(a)*.38);s.rotation.y=a+Math.PI/2;
-     });
-   });
+     count++;
+   }
+   fx.shoalCount.value=count;
    near.hidden=nearest<0;
    if(nearest>=0)near.textContent=best<1.05?'낚시 시작 · '+coast[nearest][0]:'물고기 떼 발견  ›';
  }
@@ -196,7 +178,7 @@ export function fishery(ctx,load,call,onTank){
    $('.measure').textContent='';$('.reward').hidden=next!=='won';$('#seeTank').hidden=next!=='won';
  }
  function close(){
-   version++;state='';held=false;root.visible=false;ctrl.hidden=true;
+   version++;state='';held=false;fx.impact.value.z=2;root.visible=false;ctrl.hidden=true;
    document.body.classList.remove('angling');
    if(fish)root.remove(fish);fish=null;
  }
@@ -339,7 +321,7 @@ export function fishery(ctx,load,call,onTank){
      fish.position.set(side,up?mix(water,1.08,lift)+.39*Math.sin(Math.PI*lift)+.043*Math.sin(t*6):water-.125+.24*Math.max(0,wave),up?mix(.91,1.42,lift):z);
      fish.rotation.set([6,7,8].includes(speciesId)?1.08:0,up?-1.13+Math.sin(t*2)*.22:1.66+Math.sin(t*5)*.42,up?.19*Math.sin(t*4):wave*.34);
      swim(fish,t*(up?6:16),up?.11:.21);
-     if(fishing&&wave>.95&&ringTime>.74)splash(z);
+     if(fishing&&wave>.95&&ringTime>.74)splash(z,side);
    }
    const dst=fish&&fish.visible?fish.localToWorld(V(.44,0,0)):null;
    if(dst)root.worldToLocal(dst);
@@ -347,8 +329,7 @@ export function fishery(ctx,load,call,onTank){
    line.visible=state!=='lost';
    for(let i=0;i<15;i++){const v=i/14;pos.setXYZ(i,mix(tip.x,end.x,v),mix(tip.y,end.y,v)-Math.sin(v*Math.PI)*(fishing?.06:.18),mix(tip.z,end.z,v))}
    pos.needsUpdate=true;
-   aimRing.visible=pre||throwing||state==='wait';aimRing.position.set(0,water,1.55+4.5*target);aimRing.scale.setScalar(.64+.038*Math.sin(t*5));
-   ringTime+=dt;ripple.visible=ringTime<.9;ripple.position.set(0,water,splashPos);ripple.scale.setScalar(.1+ringTime*.81);ripple.material.opacity=1-ringTime;
+   ringTime+=dt;fx.impact.value.z=ringTime;
    drops.forEach((m,i)=>{m.visible=ringTime<.44;m.position.set(Math.sin(i*2.4)*ringTime,water+Math.sin(ringTime*Math.PI/.44)*(.13+i*.035),splashPos+Math.cos(i*2.4)*ringTime)});
  }
  function aim(){

@@ -1,6 +1,6 @@
 import {connectFamily,familyActors} from './studio-live.js?v=2';
-import {fishery,loadReef,species,phases,coast,portrait} from './angling.js?v=2';
-import {aquarium} from './aquarium.js?v=2';
+import {fishery,loadReef,species,phases,coast,portrait} from './angling.js?v=3';
+import {aquarium} from './aquarium.js?v=3';
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const button=(id,label,cls='')=>'<button type="button" data-do="'+id+'" class="'+cls+'">'+label+'</button>';
 export function initIsland(ctx){

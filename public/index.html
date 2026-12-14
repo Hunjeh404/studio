@@ -760,7 +760,10 @@ const sea = new THREE.Group(); scene.add(sea);
   }
   const shoreTex = new THREE.DataTexture(sd, SN, SN, THREE.RedFormat); shoreTex.minFilter = shoreTex.magFilter = THREE.LinearFilter; shoreTex.needsUpdate = true;
   const surf = new THREE.Mesh(surfGeo, new THREE.ShaderMaterial({
-    uniforms: { night: { value: 0 }, shoreTex: { value: shoreTex }, shoreBox: { value: new THREE.Vector3(-SB, -SB, 2 * SB) }, t: { value: 0 }, sc: { value: 0.2 }, base: { value: new THREE.Color('#12bcd8') }, hi: { value: new THREE.Color('#ffffff') }, amp: { value: 0.045 }, hsz: { value: new THREE.Vector2(W / 2, D / 2) } },
+    uniforms: {
+      shoalCount: {value:0}, shoals: {value:Array.from({length:3},()=>new THREE.Vector4())},
+      swimmers: {value:Array.from({length:9},()=>new THREE.Vector4())}, impact: {value:new THREE.Vector3(0,0,2)},
+      night: { value: 0 }, shoreTex: { value: shoreTex }, shoreBox: { value: new THREE.Vector3(-SB, -SB, 2 * SB) }, t: { value: 0 }, sc: { value: 0.2 }, base: { value: new THREE.Color('#12bcd8') }, hi: { value: new THREE.Color('#ffffff') }, amp: { value: 0.045 }, hsz: { value: new THREE.Vector2(W / 2, D / 2) } },
     // 물결: 사인파 셋을 겹쳐 수면을 오르내리게 함, 바다 가장자리 1.5m는 0으로 줄여 물 상자 윗면과 맞춤
     vertexShader: `uniform float t, amp; uniform vec2 hsz; varying vec2 vP; varying float vH;
       float hash(vec2 p){ vec3 q = fract(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } // sin 없는 난수: 휴대폰 GPU에서 좌표가 커도 무늬가 깨지지 않게
@@ -776,7 +779,10 @@ const sea = new THREE.Group(); scene.add(sea);
         vec2 e = hsz - abs(position.xy); float edge = smoothstep(0., 1.5, min(e.x, e.y));
         vH = h * edge; w.y += vH * amp; vP = w.xz;
         gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float t, sc, amp, night; uniform vec3 base, hi, shoreBox; uniform sampler2D shoreTex; varying vec2 vP; varying float vH;
+    fragmentShader: `uniform int shoalCount;
+      uniform vec4 shoals[3], swimmers[9];
+      uniform vec3 impact;
+      uniform float t, sc, amp, night; uniform vec3 base, hi, shoreBox; uniform sampler2D shoreTex; varying vec2 vP; varying float vH;
       float hash(vec2 p){ vec3 q = fract(p.xyx * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } // sin 없는 난수: 휴대폰 GPU에서 좌표가 커도 무늬가 깨지지 않게
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y); }
@@ -797,6 +803,61 @@ const sea = new THREE.Group(); scene.add(sea);
         for (int n = 0; n < 4; n++) { float tt = t * 0.35 * (1. - 3.5 / float(n + 1)); i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
           c += 1. / length(vec2(p.x / (sin(i.x + tt) / .005), p.y / (cos(i.y + tt) / .005))); }
         c /= 4.; c = 1.17 - pow(c, 1.4); return clamp(pow(abs(c), 8.), 0., 1.); }
+      // Fish, their wakes and the float share the sea surface, its wind, noise and reflected light.
+      void schoolWater(inout vec3 col, inout float alpha, vec2 wind, float waveHeight) {
+        vec3 foamLight = mix(hi, vec3(.60,.76,.98),night);
+        vec3 deep = mix(vec3(.012,.13,.19),vec3(.016,.025,.092),night);
+        float shine=0., shade=0., shadow=0.;
+        for (int i=0;i<3;i++) {
+          if(i>=shoalCount) break;
+          vec4 center=shoals[i];
+          vec2 q=vP-center.xy;
+          if(dot(q,q)>2.56) continue;
+          vec2 across=vec2(-wind.y,wind.x);
+          vec2 p=vec2(dot(q,wind),dot(q,across));
+          float noise=vnoise(vP*3.2-t*vec2(.39,.13));
+          float drift=waveHeight*.046+(noise-.5)*.16;
+          vec2 warped=vP+wind*drift*.44+across*.017*sin(14.*p.x+3.*t);
+          float edge=(1.-smoothstep(.54,1.36,length(q)+drift))*center.z;
+          // Short, staggered crests break along the same axis as the surrounding waves.
+          float gust=vnoise(vec2(p.x*3.6-t*.76,p.y*7.9+t*.43)+center.w);
+          float phase=(p.y+drift)*21.+2.4*t+1.4*sin(5.*p.x+t)+center.w;
+          float ridge=sin(phase);
+          float glint=smoothstep(.80,.99,ridge)*smoothstep(.38,.75,gust);
+          shade=max(shade,edge*smoothstep(.5,1.,-ridge)*.27);
+          shine=max(shine,edge*glint*.89);
+          for(int j=0;j<3;j++){
+            vec4 f=swimmers[i*3+j];
+            vec2 rel=warped-f.xy;
+            float along=dot(rel,f.zw),side=dot(rel,vec2(-f.w,f.z));
+            float swish=sin(t*9.+float(j)*4.+center.w);
+            float tailSide=side+swish*.048*smoothstep(.09,.26,-along);
+            float body=length(vec2((along-.026)*4.85,tailSide*13.));
+            float tail=max(abs(along+.211)*20.,abs(tailSide)*14.+(along+.25)*9.);
+            float silhouette=1.-smoothstep(.78,1.16,min(body,tail));
+            shadow=max(shadow,silhouette*edge*(.74+.15*swish));
+            // Diverging, interrupted wake behind each moving tail.
+            float behind=-along+.065;
+            float track=abs(side+drift*.46)-(.047+.36*behind);
+            float wake=(1.-smoothstep(.009,.051,abs(track)))*smoothstep(.02,.17,behind)
+                      *(1.-smoothstep(.19,.68,behind))*smoothstep(.19,.62,noise+.24*swish);
+            shine=max(shine,wake*edge*.88);
+          }
+        }
+        if(impact.z<1.1){
+          vec2 q=vP-impact.xy;
+          if(dot(q,q)<1.7){
+            float grain=vnoise(vP*5.+t*.33);
+            float front=length(q)+.09*(grain-.5)+waveHeight*.056-impact.z*.94;
+            float crest=1.-smoothstep(.012,.071,min(abs(front),abs(front+.17)));
+            shine=max(shine,crest*(1.-smoothstep(.18,1.1,impact.z))*smoothstep(.13,.56,grain));
+          }
+        }
+        col=mix(col,deep,max(shade,shadow));
+        alpha=max(alpha,max(shadow,shade)*.98);
+        col=mix(col,foamLight,shine*(1.-.3*shadow));
+        alpha=max(alpha,shine);
+      }
       void main(){
         // 빛 무늬: 크기·각도가 다른 두 겹을 큰 노이즈로 섞고 비틀어 5m마다 되풀이되는 티가 나지 않게
         float k = 0.;
@@ -835,7 +896,8 @@ const sea = new THREE.Group(); scene.add(sea);
             vec3 nc = mix(sky(vP + rp * vec2(0.5, 0.3) + vec2(hf * 0.12, hf * 0.08)), vec3(0.10, 0.24, 0.30), sh * 0.6);
             col = mix(col, nc, night); a = mix(a, 0.9, night); band *= 1. - 0.6 * night; }
           float foam = max(rim, band);
-          col = mix(col, mix(vec3(1.), vec3(0.62, 0.70, 0.85), night), foam); a = mix(a, 0.95, foam); }
+          col = mix(col, mix(vec3(1.), vec3(0.62, 0.70, 0.85), night), foam); a = mix(a, 0.95, foam);
+          if (shoalCount>0 || impact.z<1.1) schoolWater(col,a,wd,hf); }
         else col *= 1. - 0.55 * night; // 욕조 물도 밤에는 어둡게
         gl_FragColor = vec4(col, a);
       }`,
@@ -1629,10 +1691,10 @@ if (signedIn && familyRole) {
     if (!q) return toast('걸어갈 길이 없어요.');
     if (q.length) { path = q; onArrive = arrive; } else arrive();
   };
-  import('./island.js?v=2').then(async ({initIsland}) => {
+  import('./island.js?v=3').then(async ({initIsland}) => {
     await sb.realtime.setAuth();
     island = initIsland({members: family, sb, rpc, walk, stop, toast, THREE, scene, camera, box, sph, add, renderer,
-      face: a=>{ yaw=a;hero.rotation.y=a; },standUp,isNight:()=>night,
+      face: a=>{ yaw=a;hero.rotation.y=a; },standUp,isNight:()=>night,waterFX:sea.userData.surf.material.uniforms,
       loadGlb, rigFromGlb, animate: animateRig, allowed: GLB_KINDS,
       restoreAnimal: kind => {
         if (!GLB_KINDS.has(kind) || kind === animalOf(acct) || stageView) return;
