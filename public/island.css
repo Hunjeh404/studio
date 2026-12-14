@@ -1,0 +1,51 @@
+#isle,.isle-name,#island {font:600 14px/1.45 system-ui,sans-serif;color:#493f33;letter-spacing:-.03em}
+#isle,.isle-name {position:fixed;background:#fffaf0;border:1px solid #b8a07a;border-radius:24px;box-shadow:0 3px 9px #452e151c}
+#isle {bottom:max(42px,env(safe-area-inset-bottom));right:14px;padding:10px 14px;cursor:pointer;z-index:5}
+#isle b {display:inline-block;width:9px;height:9px;background:#cfaa68;border-radius:50%;margin-right:3px}
+#isle b.on {background:#55a16d}
+#isle b.warn,#isle em {background:#c4543c}
+#isle em {margin-left:6px;padding:1px 6px;border-radius:1em;color:white;font-style:normal}
+.isle-name {top:0;left:0;pointer-events:none;font-size:11px;padding:3px 9px;white-space:nowrap;z-index:3}
+#island {background:#fffaf0;padding:0;width:min(398px,94vw);border:1px solid #aa9571;border-radius:22px;box-shadow:0 20px 90px #26291844;overflow:hidden}
+#island::backdrop {background:#213c3738}
+#island * {box-sizing:border-box}
+#island header,#island .pair {display:flex;align-items:center;gap:8px}
+#island header {padding:12px 14px;border-bottom:1px solid #e8dec9}
+#island h2 {flex:1;margin:0 6px;font-size:19px}
+#island h3 {margin:16px 0 6px;font-size:16px}
+#island button,#island select,#island textarea {border:1px solid #e4d6bc;border-radius:13px;background:#fffef9;color:inherit;padding:10px;font:inherit;cursor:pointer;touch-action:manipulation}
+#island button:active {transform:scale(.97)}
+#island button:hover {border-color:#a3916e}
+#island button.close,#island button.back {width:38px;padding:0;line-height:36px;font-size:23px;border-radius:50%}
+#island section {padding:16px;max-height:min(66dvh,530px);overflow:auto;overscroll-behavior:contain}
+#island p,#island small {color:#7c6b59;font-weight:500}
+#island p {margin:7px 0 12px;font-size:13px}
+#island p.online {margin:0 0 12px;color:#39725a}
+#island small {display:block;font-size:12px;margin-top:4px}
+#island .activities,#island .album,#island .seeds {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#island .album>div,#island .album button,#island .activities button {min-height:106px;border-radius:14px;padding:9px 2px;text-align:center;word-break:keep-all}
+#island .activities button:first-child,#island .activities button:nth-child(3),#island .album>div {background:#edf3de}
+#island .activities button:nth-child(2) {background:#e1f1fb}
+#island i {display:block;font:normal 30px/1.45 system-ui}
+#island .album>div.missing {background:#f3eddf;color:#ae9f86}
+#island .seeds {margin-bottom:10px}
+#island .seeds button {padding:8px 0}
+#island button.active,#island button.primary {color:white;background:#376d57;border-color:#376d57}
+#island button.primary {width:100%;min-height:46px;font-size:16px}
+#island button.active small {color:#ecf6e3}
+#island .pair {justify-content:space-between;padding:7px 0;border-bottom:1px solid #ede4d3}
+#island article {border-bottom:1px solid #dbcbae;padding:16px 0}
+#island article p {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;color:#473a30;font-size:15px}
+#island article button {margin-top:8px}
+#island select,#island textarea {display:block;width:100%;margin:6px 0 14px;font-size:16px}
+#island textarea {cursor:text;min-height:120px;resize:vertical;user-select:text;-webkit-user-select:text}
+#island .result:not(:empty) {color:#98512b;margin:0 0 12px}
+#island .pond {height:min(180px,32dvh);position:relative;overflow:hidden;border-radius:14px;display:grid;place-items:center;margin-bottom:14px;background:linear-gradient(#e3f3fc 30%,#aedacb 31%,#77b7b1)}
+#island .field {background:linear-gradient(#ebf3de,#bfd68e)}
+#island .pond span {font-size:56px}
+#island button.flutter {position:absolute;border:none;background:none;font-size:34px;padding:6px;animation:isle-fly 4s infinite alternate linear}
+@keyframes isle-fly {0%{top:10%;left:8%}30%{top:50%;left:60%}60%{top:4%;left:70%}100%{top:45%;left:10%}}
+#island .bite span {animation:isle-pull .3s infinite alternate}
+@keyframes isle-pull {to{transform:translateY(14px) rotate(-16deg)}}
+#island button.bite {background:#c55030;border-color:#c55030}
+@media(prefers-reduced-motion:reduce){#island button.flutter,#island .bite span{animation:none}}

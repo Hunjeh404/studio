@@ -70,6 +70,7 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
+<link rel="stylesheet" href="./island.css?v=1">
 </head>
 <body>
 <div id="acct" class="ui pill"></div>
@@ -92,14 +93,15 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // ================= 설정: 앱 주소는 여기만 고치면 됨 =================
 const ACCOUNTS = {
-  dad: { name: '아빠', email: 'hyojong.yee@gmail.com', room: 'studio', animal: 'bear' },
-  mom: { name: '엄마', email: 'yelea.nho@gmail.com', room: 'master', animal: 'rabbit' },
-  kid: { name: '딸', email: '아이 계정', room: 'kid', animal: 'cat' },
-  guest: { name: '손님', email: '그 밖의 계정', room: 'garden', animal: 'dog' },
+  dad: { name: '아빠', room: 'studio', animal: 'bear' },
+  mom: { name: '엄마', room: 'master', animal: 'rabbit' },
+  kid: { name: '딸', room: 'kid', animal: 'cat' },
+  guest: { name: '손님', room: 'garden', animal: 'dog' },
 };
 // 로그인: 스도쿠·양치 앱과 같은 Supabase 프로젝트 (공개 키, 데이터는 서버 함수와 권한 규칙으로 보호)
 const SB_URL = 'https://rxzqlopkrlftbkzxrqmd.supabase.co', SB_KEY = 'sb_publishable_bclbp7IfVuBQpzEFB-yJ5w_LhzyO0yo';
-const FAMILY_EMAIL = { 'hyojong.yee@gmail.com': 'dad', 'yelea.nho@gmail.com': 'mom' };
+let family = [], familyRole = null, island = null;
+const profileOf = kind => family.find(m => m.mine && m.kind === kind);
 // 실제 주소(web.app)에서만 구글 로그인. 그 밖(아티팩트 미리보기 등)은 기기 안에서 계정을 고르는 미리보기
 const LIVE = /(\.web\.app|\.firebaseapp\.com)$/.test(location.hostname) || new URLSearchParams(location.search).has('live');
 let sb = null, user = null, allowed = ['dad', 'mom', 'kid', 'guest'], kidName = null, guestUntil = 0;
@@ -678,17 +680,15 @@ function fence(axis, fixed, a, b) {
   if (axis === 'x') ob(a, b, fixed - T / 2, fixed + T / 2); else ob(fixed - T / 2, fixed + T / 2, a, b);
 }
 fence('z', 5.5, 3, 8.2); fence('x', 8.2, 0, 1.0); fence('x', 8.2, 2.2, 5.5); fence('z', 0, 6.5, 8.2); fence('x', 3, 3, 5.5);
-if (!furn('garden_gate', 1.6, 8.2)) {
+// 열린 대문과 선착장 진입로
 [1.0, 2.2].forEach(x => { add(P, box(0.26, 0.8, 0.26), '#f1ece1', x, 0.4, 8.2); add(P, cyl(0.07, 0.1, 0.16, 8), C.gold, x, 0.9, 8.2); });
-}
-if (!FURN.garden_gate) {
-for (let i = 0; i < 6; i++) add(P, cyl(0.015, 0.015, 0.65, 4), C.ink, 1.15 + i * 0.18, 0.33, 8.2);
-}
-if (!FURN.garden_gate) add(P, box(1.0, 0.04, 0.03), C.ink, 1.6, 0.62, 8.2); ob(1.0, 2.2, 8.1, 8.3);
+add(P, box(1.15, .08, .32), '#bd9066', 1.6, -.06, 8.28);
+ob(3.02,5.02,6.49,7.79); ob(2.36,2.9,3.32,3.78);
+ob(3.38,4.82,3.33,4.07); ob(.35,1.02,4.67,5.11);
 [[5.1, 6.4, 2.3], [0.4, 4.35, 0.6], [2.7, 6.9, 1.4]].forEach(([x, z, l]) => { palm(P, x, z, 0.62, l); ob(x - 0.3, x + 0.3, z - 0.3, z + 0.3); });
 
 
-// ================= 섬 (바다 블록 위 모래섬, 꾸밈 — 걸어 다니는 곳은 마당까지) =================
+// ================= 섬 (바다 블록 위 모래섬, 꾸밈 — 선착장까지 걸어갈 수 있음) =================
 // 카메라가 앞(+x,+z)에서 보므로 키 큰 야자수는 뒤쪽·옆쪽에만, 앞쪽은 낮은 덤불만
 const SEA = { x0: -60, x1: 60, z0: -60, z1: 60, top: -0.32, bed: -1.0 }; // 화면 끝까지 물이 차도록 넓게
 {
@@ -966,8 +966,8 @@ function animal(kind) {
 }
 
 // ================= 길찾기 격자 =================
-const RAD = 0.22, CELL = 0.15, GX0 = -8.7, GZ0 = -7.2, GRW = Math.ceil((8.3 - GX0) / CELL), GRH = Math.ceil((9.2 - GZ0) / CELL);
-const AREAS = [...Object.values(ROOMS).map(([a, b, c, d]) => [a + T / 2, b - T / 2, c + T / 2, d - T / 2]), [T / 2, 5.5 - 0.1, 3 + T / 2, 8.2 - 0.1]];
+const RAD = 0.22, CELL = 0.15, GX0 = -8.7, GZ0 = -7.2, GRW = Math.ceil((8.3 - GX0) / CELL), GRH = Math.ceil((12.6 - GZ0) / CELL);
+const AREAS = [...Object.values(ROOMS).map(([a, b, c, d]) => [a + T / 2, b - T / 2, c + T / 2, d - T / 2]), [T / 2, 5.5 - 0.1, 3 + T / 2, 8.2 - 0.1], [1.025, 2.175, 7.55, 12.36]];
 let grid = new Uint8Array(GRW * GRH), gridBase = new Uint8Array(GRW * GRH), frontOpen = true;
 function inAreas(x, z, doorsOk) {
   if (AREAS.some(([a, b, c, d]) => x > a && x < b && z > c && z < d)) return true;
@@ -1135,7 +1135,7 @@ function renderFrame() {
 const store = { get(k, d) { try { const v = localStorage.getItem('house:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('house:' + k, JSON.stringify(v)); } catch {} } };
 let acct = store.get('account', 'dad');
 let hero = null;
-function animalOf(a) { const k = store.get('animal:' + a, ACCOUNTS[a].animal); return animalOk(k, a) ? k : ACCOUNTS[a].animal; }
+function animalOf(a) { const k = store.get('animal:' + (profileOf(a)?.id || a), store.get('animal:' + a, ACCOUNTS[a].animal)); return animalOk(k, a) ? k : ACCOUNTS[a].animal; }
 // 캐릭터 모델(GLB). 있는 종류는 파일을 불러와 바꿔 끼우고, 없는 종류는 기존 모양을 씀
 const GLB_KINDS = new Set(Object.keys(ANIMALS));
 const charGrad = new THREE.DataTexture(new Uint8Array([222, 248, 255]), 3, 1, THREE.RedFormat); charGrad.minFilter = charGrad.magFilter = THREE.NearestFilter; charGrad.needsUpdate = true;
@@ -1175,8 +1175,7 @@ const fwd = new THREE.Vector2(-Math.sin(AZ), -Math.cos(AZ)), rgt = new THREE.Vec
 let yaw = 0, walkT = 0, path = null, onArrive = null, busy = false;
 
 // ================= 앱 보기 권한 적용 (빛·이름표·누르기·앱 목록) =================
-const ADMIN_EMAIL = 'hyojong.yee@gmail.com';
-function isAdmin() { return acct === 'dad' && (!LIVE || (!!user && (user.email || '').toLowerCase() === ADMIN_EMAIL)); } // 미리보기(아티팩트)에서는 아빠 계정이 운영자
+function isAdmin() { return acct === 'dad' && (!LIVE || familyRole === 'dad'); } // 미리보기(아티팩트)에서는 아빠 계정이 운영자
 function canSee(id, inside) {
   const a = APPS.find(x => x.id === id); if (!a) return true;
   if (id === 'hoon-jay') return acct === 'dad' || acct === 'mom';
@@ -1209,7 +1208,7 @@ function renderAcct() {
   $('acct').textContent = `${acctName(acct)} · ${ANIMALS[animalOf(acct)]}`;
   const hist = store.get('history', []);
   const order = [...hist.filter(k => allowed.includes(k)), ...allowed.filter(k => !hist.includes(k))];
-  let h = `<h4>${LIVE ? '이 계정에서 바꾸기' : '계정 전환 (미리보기)'}</h4>` + order.map(k => `<div class="item ${k === acct ? 'on' : ''}" data-a="${k}"><span>${esc(acctName(k))}</span><small>${k === 'kid' ? '아이 프로필' : k === 'guest' ? '손님' : esc(ACCOUNTS[k].email)}</small></div>`).join('');
+  let h = `<h4>${LIVE ? '이 계정에서 바꾸기' : '계정 전환 (미리보기)'}</h4>` + order.map(k => `<div class="item ${k === acct ? 'on' : ''}" data-a="${k}"><span>${esc(acctName(k))}</span><small>${k === 'kid' ? '아이 프로필' : k === 'guest' ? '손님' : '내 프로필'}</small></div>`).join('');
   if (LIVE && user) {
     const me = (user.email || '').toLowerCase(), others = store.get('google', []).filter(g => g.email !== me);
     h += '<h4>이 기기에서 쓴 구글 계정</h4>' + `<div class="item on"><span>${esc(user.user_metadata?.full_name || me)}</span><small>${esc(me)}</small></div>`
@@ -1231,8 +1230,9 @@ $('appsBtn').onclick = (e) => { e.stopPropagation(); const p = $('appsPanel'); c
 const grid4 = $('animalPanel').querySelector('.grid');
 grid4.innerHTML = Object.entries(ANIMALS).map(([k, n]) => `<div class="item" data-k="${k}">${n}</div>`).join('');
 grid4.querySelectorAll('.item').forEach(el => el.onclick = () => {
-  if (!animalOk(el.dataset.k, acct)) return;
-  store.set('animal:' + acct, el.dataset.k); const { x, z } = hero.position; spawnHero(x, z, hero.rotation.y); renderAcct();
+  if (!animalOk(el.dataset.k, acct) || island?.blocked()) return;
+  island?.outfit(el.dataset.k);
+  store.set('animal:' + (profileOf(acct)?.id || acct), el.dataset.k); const { x, z } = hero.position; spawnHero(x, z, hero.rotation.y); renderAcct();
   grid4.querySelectorAll('.item').forEach(e => e.classList.toggle('on', e === el));
 });
 $('animalDone').onclick = (e) => {
@@ -1244,7 +1244,7 @@ function switchAccount(a) {
   acct = a; store.set('account', a); if (user) store.set('account:' + (user.email || '').toLowerCase(), a);
   const hist = store.get('history', []).filter(k => k !== a); hist.unshift(a); store.set('history', hist.slice(0, 8));
   refreshDoor();
-  const [x, z] = START[ACCOUNTS[a].room]; spawnHero(x, z, 0); path = null; renderAcct(); checkBell();
+  const [x, z] = START[ACCOUNTS[a].room]; spawnHero(x, z, 0); path = onArrive = null; stageView = false; renderAcct(); checkBell(); island?.setProfile(a);
   toast(`${acctName(a)} 계정이에요`);
 }
 // 손님 초인종 / 가족 초대 — 실제: Supabase로 다른 기기끼리(가족 화면에 딩동, 초대하면 손님 문이 열림, 12시간) / 미리보기: 같은 기기
@@ -1260,7 +1260,7 @@ function checkBell() {
   } else b.style.display = 'none';
 }
 async function pollBells() {
-  if (!LIVE || !user || acct === 'guest' || !FAMILY_EMAIL[(user.email || '').toLowerCase()] || document.hidden) { if (bellShown) { $('banner').style.display = 'none'; bellShown = null; } return; }
+  if (!LIVE || !user || acct === 'guest' || !familyRole || document.hidden) { if (bellShown) { $('banner').style.display = 'none'; bellShown = null; } return; }
   let list; try { list = await rpc('house_bells'); } catch { return; }
   const b = list[0], el = $('banner');
   if (!b) { if (bellShown) { el.style.display = 'none'; bellShown = null; } return; }
@@ -1318,10 +1318,19 @@ async function initAuth() {
   } catch { user = null; }
   $('loginBtn').onclick = () => signIn('');
   if (!user) { allowed = []; acct = 'guest'; $('login').style.display = 'flex'; return false; }
-  const email = (user.email || '').toLowerCase(), fam = FAMILY_EMAIL[email];
-  if (fam) {
-    allowed = [fam];
-    try { const ps = await rpc('my_profiles'); const kid = (ps || []).find(p => p.is_child); if (kid) { allowed.push('kid'); kidName = kid.nickname || null; } } catch {}
+  const email = (user.email || '').toLowerCase();
+  try { family = await rpc('studio_identity'); }
+  catch {
+    allowed = []; acct = 'guest'; $('login').style.display = 'flex';
+    $('login').querySelector('p').textContent = '프로필을 불러오지 못했어요.';
+    $('loginBtn').textContent = '다시 시도'; $('loginBtn').onclick = () => location.reload();
+    return false;
+  }
+  familyRole = family.find(m => m.mine && m.kind !== 'kid')?.kind;
+  if (familyRole) {
+    allowed = [familyRole];
+    const kid = profileOf('kid');
+    if (kid) { allowed.push('kid'); kidName = kid.label; }
   } else { allowed = ['guest']; await loadGuestStatus(); }
   const seen = store.get('google', []).filter(g => g.email !== email); seen.unshift({ email, name: user.user_metadata?.full_name || email }); store.set('google', seen.slice(0, 5));
   const want = store.get('account:' + email, allowed[0]);
@@ -1389,7 +1398,7 @@ function endPtr(e) {
 }
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom = THREE.MathUtils.clamp(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), ZMIN, ZMAX); }, { passive: false });
-addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keydown', e => { if (island?.blocked()) return; keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const pickers = new THREE.Group(); scene.add(pickers); ray.layers.set(2);
@@ -1429,6 +1438,7 @@ function seatAhead(x, z, dx, dz) { // 의자 가장자리 가까이에서 의자
 function goSeat(st) { const q = findPath(hero.position.x, hero.position.z, st.at[0], st.at[1]); if (!q) return; const sit = () => { hero.userData.pose = { it: st }; yaw = st.face; }; if (q.length) { path = q; onArrive = sit; } else sit(); }
 function seatAt(x, z) { return INTER.find(it => { if (!isSeat(it)) return false; const [cx, , cz, w, , d] = it.pick; return Math.abs(x - cx) < w / 2 + 0.05 && Math.abs(z - cz) < d / 2 + 0.05; }); }
 function groundH(x, z) { // 바닥보다 높은 곳: 옷방 단, 현관 디딤돌
+  if (z > 8.2) return -.02;
   if (Math.hypot(x - STAGE[0], z - STAGE[1]) < 0.6) return 0.22;
   if (x > 1.0 && x < 2.2 && z > 3.05 && z < 3.65) return 0.09;
   return 0;
@@ -1456,6 +1466,7 @@ Object.entries(appAt).filter(([id]) => !(groupOf(id) && groupOf(id)[1].ids[0] !=
 function tapAt(px, py) {
   hideHint();
   const v = new THREE.Vector2(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1); ray.setFromCamera(v, camera);
+  if (island?.blocked() || island?.tap(ray)) return;
   const hit = ray.intersectObjects(pickers.children)[0];
   tapKey = pickKey(px, py); tapUntil = performance.now() + 1500;
   if (hit && hit.object.userData.seat) { standUp(); goSeat(hit.object.userData.seat); return; } // 의자를 누르면 걸어가서 앉음
@@ -1513,10 +1524,22 @@ function updateLabels() {
 
 // ================= 매 프레임 =================
 const SPEED = 2.4;
+function animateRig(rig, holdsPhone, s, now, moved, pk) {
+    const w = moved ? 1 : 0, J = rig;
+    if (J.legL) J.legL.rotation.x = s * 0.55 * w; if (J.legR) J.legR.rotation.x = -s * 0.55 * w;
+    if (J.armL) J.armL.rotation.x = -s * 0.5 * w; if (J.armR) J.armR.rotation.x = s * 0.5 * w;
+    if (J.hip) { J.hip.position.y = J.hip.userData.base.y + Math.abs(s) * 0.035 * w; J.hip.rotation.z = s * 0.05 * w; J.hip.scale.y = 1 + (1 - w) * 0.015 * Math.sin(now * 2.2); }
+    if (J.head) { J.head.rotation.z = -s * 0.05 * w + (1 - w) * 0.04 * Math.sin(now * 0.9); J.head.rotation.x = (1 - w) * 0.03 * Math.sin(now * 1.3); }
+    if (J.tail) J.tail.rotation.y = moved ? s * 0.3 : 0.25 * Math.sin(now * 1.6);
+    if (pk === 'sit') { if (J.legL) J.legL.rotation.x = -1.35; if (J.legR) J.legR.rotation.x = -1.35; if (J.armL) J.armL.rotation.x = -0.35; if (J.armR) J.armR.rotation.x = -0.35; }
+    // 훈제는 오른팔을 이미 들어 휴대폰을 쥐고 있어, 걷거나 앉을 때 얼굴에 닿지 않도록 움직임을 줄인다.
+    if (holdsPhone && J.armR) J.armR.rotation.x = s * 0.08 * w;
+    if (pk === 'lie') { if (J.armL) J.armL.rotation.z = 0.5; if (J.armR) J.armR.rotation.z = -0.5; } else { if (J.armL) J.armL.rotation.z = 0; if (J.armR) J.armR.rotation.z = 0; }
+}
 function step(dt) {
   let ix = joyVec.x + ((keys.arrowright || keys.d) ? 1 : 0) - ((keys.arrowleft || keys.a) ? 1 : 0);
   let iy = joyVec.y + ((keys.arrowdown || keys.s) ? 1 : 0) - ((keys.arrowup || keys.w) ? 1 : 0);
-  if (stageView) { ix = 0; iy = 0; path = null; }
+  if (stageView || island?.blocked()) { ix = 0; iy = 0; path = onArrive = null; }
   const len = Math.hypot(ix, iy); if (len > 1) { ix /= len; iy /= len; }
   let { x, z } = hero.position, moved = false;
   if (len <= 0.08 && hero.userData.pose) hero.userData.pose.hold = false; // 밀어서 앉은 뒤엔 손을 한 번 떼야 일어남
@@ -1554,18 +1577,8 @@ function step(dt) {
   let dy = yaw - hero.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); hero.rotation.y += dy * Math.min(1, dt * 12);
   walkT = moved ? walkT + dt * 11 : 0;
   const { body, arms, legs, rig } = hero.userData, s = Math.sin(walkT), now = performance.now() / 1000;
-  if (rig) { // GLB 캐릭터: 다리·팔 흔들기, 몸 통통, 꼬리 살랑
-    const w = moved ? 1 : 0, J = rig;
-    if (J.legL) J.legL.rotation.x = s * 0.55 * w; if (J.legR) J.legR.rotation.x = -s * 0.55 * w;
-    if (J.armL) J.armL.rotation.x = -s * 0.5 * w; if (J.armR) J.armR.rotation.x = s * 0.5 * w;
-    if (J.hip) { J.hip.position.y = J.hip.userData.base.y + Math.abs(s) * 0.035 * w; J.hip.rotation.z = s * 0.05 * w; J.hip.scale.y = 1 + (1 - w) * 0.015 * Math.sin(now * 2.2); }
-    if (J.head) { J.head.rotation.z = -s * 0.05 * w + (1 - w) * 0.04 * Math.sin(now * 0.9); J.head.rotation.x = (1 - w) * 0.03 * Math.sin(now * 1.3); }
-    if (J.tail) J.tail.rotation.y = moved ? s * 0.3 : 0.25 * Math.sin(now * 1.6);
-    const pk = hero.userData.pose?.it.kind;
-    if (pk === 'sit') { if (J.legL) J.legL.rotation.x = -1.35; if (J.legR) J.legR.rotation.x = -1.35; if (J.armL) J.armL.rotation.x = -0.35; if (J.armR) J.armR.rotation.x = -0.35; }
-    // 훈제는 오른팔을 이미 들어 휴대폰을 쥐고 있어, 걷거나 앉을 때 얼굴에 닿지 않도록 움직임을 줄인다.
-    if (hero.userData.holdsPhone && J.armR) J.armR.rotation.x = s * 0.08 * w;
-    if (pk === 'lie') { if (J.armL) J.armL.rotation.z = 0.5; if (J.armR) J.armR.rotation.z = -0.5; } else { if (J.armL) J.armL.rotation.z = 0; if (J.armR) J.armR.rotation.z = 0; }
+  if (rig) {
+    animateRig(rig, hero.userData.holdsPhone, s, now, moved, hero.userData.pose?.it.kind);
   } else {
   body.position.y = moved ? Math.abs(s) * 0.05 : 0;
   legs[0].position.z = 0.03 + (moved ? s * 0.1 : 0); legs[1].position.z = 0.03 - (moved ? s * 0.1 : 0);
@@ -1594,8 +1607,36 @@ else { const [x, z] = START[ACCOUNTS[acct].room]; spawnHero(x, z, 0); }
 // 캐릭터 바꿀 때 빈 화면이 없도록 나머지 모델을 틈날 때 미리 불러둠
 setTimeout(() => { let i = 0; const ks = [...GLB_KINDS]; const next = () => { if (i < ks.length) loadGlb(ks[i++]).catch(() => {}).finally(() => setTimeout(next, 150)); }; next(); }, 2500);
 renderAcct(); checkBell(); sizeTargets(); updateCamera(0, true);
+if (signedIn && familyRole) {
+  const stop = () => {
+    closePanels(); hideHint(); path = onArrive = null;
+    joyVec.x = joyVec.y = 0; Object.keys(keys).forEach(k => keys[k] = false);
+  };
+  const walk = (x, z, arrive) => {
+    stop(); standUp();
+    const q = findPath(hero.position.x, hero.position.z, x, z);
+    if (!q) return toast('걸어갈 길이 없어요.');
+    if (q.length) { path = q; onArrive = arrive; } else arrive();
+  };
+  import('./island.js?v=1').then(async ({initIsland}) => {
+    await sb.realtime.setAuth();
+    island = initIsland({members: family, sb, rpc, walk, stop, toast, THREE, scene, camera, box, sph, add,
+      loadGlb, rigFromGlb, animate: animateRig, allowed: GLB_KINDS,
+      restoreAnimal: kind => {
+        if (!GLB_KINDS.has(kind) || kind === animalOf(acct) || stageView) return;
+        store.set('animal:' + profileOf(acct).id, kind);
+        const {x,z} = hero.position;
+        spawnHero(x,z,hero.rotation.y); renderAcct();
+      },
+      player: () => ({ hero, kind: animalOf(acct) })});
+    island.setProfile(acct);
+  }).catch(e => { console.error(e); toast('섬 생활을 불러오지 못했어요.'); });
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT' || (session?.user && session.user.id !== user.id)) location.reload();
+  });
+}
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); updateSea(performance.now() / 1000); step(dt); applyAppVisibility(); updateCamera(dt); updateLabels(); updateGlow(); renderFrame(); });
+renderer.setAnimationLoop(() => { const dt = Math.min(clock.getDelta(), 0.05); updateSea(performance.now() / 1000); step(dt); applyAppVisibility(); updateCamera(dt); updateLabels(); updateGlow(); renderFrame(); island?.tick(dt, stageView); });
 window.__V3 = THREE.Vector3; window.__dbg = { setNight, camera, appAt, interact, goSeat, INTER, ROOMDOORS, standUp, groundH, get hero() { return hero; }, step, joyVec, findPath, free, goApp, appAt, switchAccount, setZoom: (z) => { zoom = z; updateCamera(0, true); }, get path() { return path; }, solids, get acct() { return acct; }, get allowed() { return allowed; }, get frontOpen() { return frontOpen; }, canSee, get stageView() { return stageView; }, get stageYaw() { return stageYaw; }, setStageYaw: (v) => { stageYaw = AZ + v; }, applyAppVisibility, insideHouse };
 </script>
 </body>
