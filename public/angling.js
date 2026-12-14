@@ -55,13 +55,43 @@ export const coast=[
 export const portrait=i=>'<span class="portrait" style="background-position:'+i%5*25+'% '+Math.floor(i/5)*100/7+'%"></span>';
 const clamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x));
 const mix=(a,b,u)=>a+(b-a)*u;
+// The log keeps each angler's history. Only the family record is exhibited.
+// Stable owner ordering makes tied lengths independent of the last catch timestamp.
+export function bestBySpecies(rows){
+ const winners=new Map();
+ for(const row of rows){
+   const old=winners.get(row.fish);
+   const cm=row.best??0, previous=old?.best??0;
+   if(!old || cm>previous || (cm===previous && row.owner<old.owner))winners.set(row.fish,row);
+ }
+ return winners;
+}
+
+function fishInk(T){
+ // Same light thresholds as the constant ramp in Blender. Keep the tank's tinted fill light.
+ const ramp=new T.DataTexture(new Uint8Array([0,0,126,255]),4,1,T.RedFormat);
+ ramp.minFilter=ramp.magFilter=T.NearestFilter;
+ ramp.needsUpdate=true;
+ const mat=new T.MeshToonMaterial({vertexColors:true,gradientMap:ramp,side:T.DoubleSide});
+ mat.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+// Orthographic camera, so a grazing normal is nearly perpendicular to view Z.
+float outline = 1.0 - smoothstep(.19,.26,abs(normal.z));
+outgoingLight = mix(outgoingLight,vec3(.009,.021,.041),outline);
+#include <opaque_fragment>`);
+ };
+ return mat;
+}
+
 export async function loadReef(T){
  const res=await fetch('./reef.bin?v=2');
  if(!res.ok)throw Error('reef');
  const src=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json();
- const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.64,side:T.DoubleSide});
+ const toon=fishInk(T);
+ const gear=new T.MeshStandardMaterial({vertexColors:true,roughness:.64,side:T.DoubleSide});
  const templates={};
  return key=>{
+   const isFish=Number.isInteger(key);
    if(!templates[key]){
      const [v,faces,hex]=src[key],xyz=[],rgb=[],palette=hex.map(h=>new T.Color('#'+h));
      for(const [a,b,c,i] of faces)for(const ix of [a,b,c]){
@@ -70,9 +100,23 @@ export async function loadReef(T){
      const g=new T.BufferGeometry();
      g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
      g.setAttribute('color',new T.Float32BufferAttribute(rgb,3)); g.computeVertexNormals();
+     if(isFish){
+       // Average normals across each continuous loft, keeping separate fin and eye meshes sharp.
+       // Expand again for the face colours, which can differ across a shared edge.
+       const surface=new T.BufferGeometry();
+       surface.setAttribute('position',new T.Float32BufferAttribute(v.flat(),3));
+       surface.setIndex(faces.flatMap(([a,b,c])=>[a,b,c]));
+       surface.computeVertexNormals();
+       const smooth=surface.getAttribute('normal'), normals=g.getAttribute('normal');
+       for(let i=0;i<normals.count;i++){
+         const j=surface.index.getX(i);
+         if(smooth.getX(j)||smooth.getY(j)||smooth.getZ(j))normals.copyAt(i,smooth,j);
+       }
+       surface.dispose();
+     }
      templates[key]=g;
    }
-   const mesh=new T.Mesh(templates[key],mat);
+   const mesh=new T.Mesh(templates[key],isFish?toon:gear);
    return mesh;
  };
 }
@@ -109,7 +153,7 @@ export function fishery(ctx,load,call,onTank){
  '<div class="fishDesk"><section class="reward" hidden></section><div class="fishMsg" role="status"></div><div class="track"><b></b><i></i></div><div class="measure"></div><div class="fishBtns"><button id="reel"></button><button id="seeTank" hidden>수족관</button></div></div>';
  const $=s=>ctrl.querySelector(s), key=$('#reel');
  let state='',spot=-1,nearest=-1,version=0,elapsed=0,power=0,target=0,token,bite=0,wide=false,held=false;
- let speciesId,cm,tension,progress,fightTime,pull,over=0,slack=0,hard=0,beat=0,record=false;
+ let speciesId,cm,tension,progress,fightTime,pull,over=0,slack=0,hard=0,beat=0,previousBest=0;
  let make,rod,handle,float,fish,ringTime=99,splashPos=0;
  const fx=ctx.waterFX,water=-.219;
  const line=new T.Line(new T.BufferGeometry().setFromPoints(Array.from({length:15},()=>V())),new T.LineBasicMaterial({color:0x344e50}));
@@ -183,7 +227,7 @@ export function fishery(ctx,load,call,onTank){
    if(fish)root.remove(fish);fish=null;
  }
  $('[data-x]').onclick=close;
- $('#seeTank').onclick=()=>{close();onTank()};
+ $('#seeTank').onclick=()=>{close();onTank(speciesId)};
  async function start(i){
    const [,x,z,a]=coast[i];
    if(Math.hypot(player().hero.position.x-x,player().hero.position.z-z)>1.05)return;
@@ -220,6 +264,7 @@ export function fishery(ctx,load,call,onTank){
    act('hook',{},r=>{
      if(r.miss)return lose('물고기가 미끼를 놓쳤어요.');
      speciesId=r.fish;cm=r.cm;
+     previousBest=bestBySpecies(r.tank).get(speciesId)?.best??0;
      fish=make(speciesId);root.add(fish);
      const size=clamp((cm-species[speciesId][2])/(species[speciesId][4]-species[speciesId][2]));
      hard=clamp(.45*size+.55*cm/150);progress=0;tension=.32;over=slack=fightTime=beat=0;
@@ -230,9 +275,12 @@ export function fishery(ctx,load,call,onTank){
  function land(){
    set('saving','길이를 재고 있어요…','기록 중');
    act('land',{},r=>{
-     const [name,latin,,,max]=species[r.fish],entry=r.tank.find(t=>t.owner===ctx.identity()&&t.fish===r.fish);
-     record=entry?.qty===1?'첫 발견':entry?.best===r.cm?'개인 최고 기록':r.cm>=max*.88?'대물':'낚시 성공';
-     set('won',record+' · 가족 수족관에 등록했어요','한 번 더');
+     const [name,latin]=species[r.fish],winner=bestBySpecies(r.tank).get(r.fish);
+     const cm=winner.best.toFixed(1);
+     const message=r.cm<winner.best?'수족관 최대어 '+cm+' cm 유지':
+       r.cm===previousBest||winner.owner!==ctx.identity()?'가족 최고 기록과 같아요':
+       previousBest?'가족 최고 기록! 수족관 최대어 교체':'가족 수족관에 전시했어요';
+     set('won',message,'한 번 더');
      $('.reward').innerHTML=portrait(r.fish)+'<div><strong>'+name+' · '+r.cm.toFixed(1)+' cm</strong><small>'+latin+'</small></div>';
      tone(550,.37,2);setTimeout(()=>tone(830,.34,1.5),130);
    });

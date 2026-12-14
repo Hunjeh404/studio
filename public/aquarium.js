@@ -1,4 +1,4 @@
-import {species,coast,portrait,swim} from './angling.js?v=3';
+import {species,coast,bestBySpecies,swim} from './angling.js?v=4';
 export function aquarium({THREE:T,renderer},make,name){
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-5,5,3,-3,.1,40);
  cam.position.z=9;
@@ -45,26 +45,30 @@ export function aquarium({THREE:T,renderer},make,name){
  points.setAttribute('position',new T.BufferAttribute(xyz,3));
  const motes=new T.Points(points,new T.PointsMaterial({size:.026,transparent:true,opacity:.54,color:0xc5fffa}));
  motes.frustumCulled=false;scene.add(motes);
- let school=[],list=[],focus=0,rows=[],opened=false;
+ let school=[],list=[],focus=0,opened=false;
  const info=ui.querySelector('.tankInfo>div');
  function select(i){
-   focus=(i+list.length)%list.length;
    if(!list.length){
+     focus=0;
      info.innerHTML='<strong>첫 물고기를 기다리고 있어요</strong><small>해안에서 물결을 찾아보세요.</small>';return;
    }
-   const f=list[focus], rec=rows.filter(r=>r.fish===f);
-   const best=rec.sort((a,b)=>b.best-a.best)[0];
-   info.innerHTML='<strong>'+species[f][0]+' · '+(best.best?best.best.toFixed(1)+' cm':'이전 기록')+'</strong><small></small>';
-   info.querySelector('small').textContent=coast[Math.floor(f/5)][0]+'  ·  '+rec.reduce((n,r)=>n+r.qty,0)+'마리'+(best.best?'  ·  최고 '+name(best.owner):'');
+   focus=(i+list.length)%list.length;
+   const {fish:f,best,owner}=list[focus];
+   info.innerHTML='<strong>'+species[f][0]+' · '+(best?best.toFixed(1)+' cm':'이전 기록')+'</strong><small></small>';
+   info.querySelector('small').textContent=coast[Math.floor(f/5)][0]+(best?'  ·  '+name(owner)+'의 기록':'  ·  길이 미측정');
  }
- function update(data){
-   const prior=list[focus];
-   rows=data;list=[...new Set(rows.map(r=>r.fish))];
-   ui.querySelector('small').textContent=list.length+' / 40종  ·  '+rows.reduce((n,r)=>n+r.qty,0)+'마리';
+ function update(data,preferred=list[focus]?.fish){
+   const winners=bestBySpecies(data);
+   const prior=new Map(list.map((r,i)=>[r.fish,school[i]]));
+   list=[...winners.values()].sort((a,b)=>a.fish-b.fish);
+   ui.querySelector('small').textContent='어종별 최대어  ·  '+list.length+' / '+species.length+'종';
    ui.querySelector('nav').hidden=list.length<2;
-   for(const m of school)scene.remove(m);
-   school=list.map(f=>{const m=make(f);scene.add(m);return m});
-   select(Math.max(0,list.indexOf(prior)));
+   for(const [f,m] of prior)if(!winners.has(f))scene.remove(m);
+   school=list.map(({fish:f})=>{
+     if(prior.has(f))return prior.get(f);
+     const m=make(f);scene.add(m);return m;
+   });
+   select(Math.max(0,list.findIndex(r=>r.fish===preferred)));
  }
  function close(){opened=false;ui.hidden=true;document.body.classList.remove('inTank')}
  const buttons=ui.querySelectorAll('button');
@@ -83,10 +87,11 @@ export function aquarium({THREE:T,renderer},make,name){
    for(let i=0;i<135;i++)xyz[3*i+1]=(i*1.51+t*(.12+.021*(i%6)))%6-3;
    points.attributes.position.needsUpdate=true;
    school.forEach((m,i)=>{
-     const f=list[i],flat=[6,7,8].includes(f),featured=i===focus;
+     const {fish:f,best}=list[i],flat=[6,7,8].includes(f),featured=i===focus;
      const a=t*(.27+.041*(f%6))+i*2.4;
-     const length=rows.find(r=>r.fish===f)?.best||species[f][3];
-     const size=Math.min(w*1.25,(.36+Math.sqrt(length/90))*(featured?1.5:Math.min(.86,3.1/Math.sqrt(list.length))));
+     const length=best??species[f][3];
+     const scale=featured?Math.min(1.5,w*.69):Math.min(.86,w*.46,3.1/Math.sqrt(list.length));
+     const size=(.36+Math.sqrt(length/90))*scale;
      const radius=Math.max(w-size*.55,.08);
      m.position.set(Math.sin(a)*radius*(featured?.64:1),featured?.18+.26*Math.sin(1.6*a):flat?-1.54+.13*Math.sin(2*a):1.88*Math.sin(i*3.64+a*.47),featured?2.1:.9*Math.cos(a));
      m.rotation.set(flat?.85:.08,Math.atan2(.34*Math.sin(a),Math.cos(a)),.12*Math.cos(a));
@@ -94,5 +99,5 @@ export function aquarium({THREE:T,renderer},make,name){
    });
    renderer.setRenderTarget(null);renderer.render(scene,cam);return true;
  }
- return {open(data){opened=true;ui.hidden=false;document.body.classList.add('inTank');update(data)},update,close,render,get active(){return opened}};
+ return {open(data,preferred){opened=true;ui.hidden=false;document.body.classList.add('inTank');update(data,preferred)},update,close,render,get active(){return opened}};
 }

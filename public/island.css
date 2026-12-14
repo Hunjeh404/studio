@@ -34,7 +34,7 @@
 #island textarea {cursor:text;min-height:120px;resize:vertical;user-select:text;-webkit-user-select:text}
 #island .result:not(:empty) {color:#98512b;margin:0 0 12px}
 #island button.primary {width:100%;background:#186368;color:#fff}
-#island .portrait,#angler .portrait {display:block;background:url(./reef.webp?v=2) no-repeat;background-size:500% 800%;width:90px;aspect-ratio:270/136;flex:none}
+#island .portrait,#angler .portrait {display:block;background:url(./reef.webp?v=4) no-repeat;background-size:500% 800%;width:90px;aspect-ratio:270/136;flex:none}
 #island .cover {padding:18px;border-radius:15px;background:linear-gradient(150deg,#168c98,#133d59);color:#fffbef;overflow:hidden}
 #island .cover .portrait {float:right;width:50%;filter:drop-shadow(0px 5px 5px #06394566);margin:8px 0 0}
 #island .cover strong {font-size:18px}
@@ -45,7 +45,7 @@
 #island .entry {display:flex;align-items:center;gap:8px;border-top:1px solid #e6dfce;padding:8px 0}
 #island .unknown .portrait {filter:brightness(0);opacity:.15}
 #island .entry small {margin:0}
-body:is(.angling,.inTank) :is(.ui,.panel,#isle,.isle-name,#shore-prompt){display:none!important}
+body:is(.angling,.inTank) :is(.ui,.panel,#isle,.isle-name,#shore-prompt,#houseLabels){display:none!important}
 #shore-prompt,#angler,#tank{font:600 15px/1.46 system-ui,sans-serif;letter-spacing:-.035em;color:#123947}
 #shore-prompt{position:fixed;z-index:5;bottom:98px;left:50%;transform:translateX(-50%);border:2px solid #fcf9dd;border-radius:26px;background:#135d67;color:#fff9df;box-shadow:0 3px 15px #08354244;white-space:nowrap;padding:12px 20px;cursor:pointer}
 #tank,#angler{position:fixed;inset:0;z-index:8;touch-action:none;user-select:none}

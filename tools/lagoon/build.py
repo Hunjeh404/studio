@@ -15,7 +15,32 @@ def material(c):
  if c not in mat:
   m=bpy.data.materials.new(c)
   m.diffuse_color=tuple((int(c[i:i+2],16)/255)**2.2 for i in (0,2,4))+(1,)
-  m.roughness=.49
+  # Cycles cel lighting, with hard bands and a narrow navy silhouette.
+  m.use_nodes=True
+  nodes=m.node_tree.nodes;link=m.node_tree.links.new
+  nodes.clear()
+  geom=nodes.new('ShaderNodeNewGeometry')
+  light=nodes.new('ShaderNodeVectorMath');light.operation='DOT_PRODUCT'
+  light.inputs[1].default_value=Vector((2,-4,6)).normalized()
+  link(geom.outputs['Normal'],light.inputs[0])
+  remap=nodes.new('ShaderNodeMapRange')
+  remap.inputs['From Min'].default_value=-1
+  link(light.outputs['Value'],remap.inputs['Value'])
+  bands=nodes.new('ShaderNodeValToRGB')
+  ramp=bands.color_ramp;ramp.interpolation='CONSTANT'
+  ramp.elements.remove(ramp.elements[1])
+  for position,tint in [(0,(.31,.42,.52)),(.5,(.69,.76,.85)),(.75,(1.10,1.07,.99))]:
+   el=ramp.elements.new(position) if position else ramp.elements[0]
+   el.color=tuple(m.diffuse_color[i]*tint[i] for i in range(3))+(1,)
+  link(remap.outputs['Result'],bands.inputs['Fac'])
+  view=nodes.new('ShaderNodeVectorMath');view.operation='DOT_PRODUCT'
+  link(geom.outputs['Normal'],view.inputs[0]);link(geom.outputs['Incoming'],view.inputs[1])
+  ink=nodes.new('ShaderNodeMath');ink.operation='LESS_THAN';ink.inputs[1].default_value=.225
+  link(view.outputs['Value'],ink.inputs[0])
+  mix=nodes.new('ShaderNodeMixRGB');mix.inputs[2].default_value=(.009,.021,.041,1)
+  link(ink.outputs[0],mix.inputs[0]);link(bands.outputs[0],mix.inputs[1])
+  emit=nodes.new('ShaderNodeEmission');link(mix.outputs[0],emit.inputs[0])
+  link(emit.outputs[0],nodes.new('ShaderNodeOutputMaterial').inputs['Surface'])
   mat[c]=m
  return mat[c]
 def reset():
@@ -49,7 +74,8 @@ def commit(name):
  mesh.from_pydata([(x,-z,y) for x,y,z in V],[],F);mesh.update()
  palette=list(dict.fromkeys(C))
  for col in palette:mesh.materials.append(material(col))
- for f,c in zip(mesh.polygons,C): f.material_index=palette.index(c)
+ for f,c in zip(mesh.polygons,C):
+  f.material_index=palette.index(c);f.use_smooth=True
  obj=bpy.data.objects.new(name,mesh);scene.collection.objects.link(obj)
  mesh.calc_loop_triangles()
  meshes[name]=[[[round(v.co.x*2000),round(v.co.z*2000),round(-v.co.y*2000)] for v in mesh.vertices],
@@ -153,13 +179,9 @@ commit('float').hide_render=True
 # Render a transparent contact sheet. Each thumbnail is also used by the in-game journal.
 bpy.ops.object.camera_add(location=(0,-11,0),rotation=(pi/2,0,0))
 scene.camera=bpy.context.object;scene.camera.data.type='ORTHO';scene.camera.data.ortho_scale=6.45
-for pos,power,c in [((2,-4,6),720,(1,.94,.81)),((-4,-3,0),320,(.65,.92,1)),((0,2,4),880,(.5,.85,1))]:
- bpy.ops.object.light_add(type='AREA',location=pos)
- l=bpy.context.object;l.data.energy=power;l.data.color=c;l.data.shape='DISK';l.data.size=5
- l.rotation_euler=(-Vector(pos)).to_track_quat('-Z','Y').to_euler()
-scene.render.engine='CYCLES';scene.cycles.samples=18;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.samples=10;scene.cycles.use_denoising=False
 scene.render.resolution_x=1350;scene.render.resolution_y=1088
-scene.render.film_transparent=True;scene.render.image_settings.file_format='WEBP';scene.render.image_settings.quality=90
+scene.render.film_transparent=True;scene.render.image_settings.file_format='WEBP';scene.render.image_settings.quality=96
 scene.render.filepath=str(dest/'reef.webp')
 scene.view_settings.view_transform='Standard'
 bpy.ops.render.render(write_still=True)

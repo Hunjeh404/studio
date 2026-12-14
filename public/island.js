@@ -1,6 +1,6 @@
 import {connectFamily,familyActors} from './studio-live.js?v=2';
-import {fishery,loadReef,species,phases,coast,portrait} from './angling.js?v=3';
-import {aquarium} from './aquarium.js?v=3';
+import {fishery,bestBySpecies,loadReef,species,phases,coast,portrait} from './angling.js?v=4';
+import {aquarium} from './aquarium.js?v=4';
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const button=(id,label,cls='')=>'<button type="button" data-do="'+id+'" class="'+cls+'">'+label+'</button>';
 export function initIsland(ctx){
@@ -46,26 +46,27 @@ export function initIsland(ctx){
    const actor=id;restore=false;
    saving=saving.then(()=>rpc('studio_play',{actor,op:'outfit',arg:{item:kind}})).catch(()=>toast('캐릭터를 이 기기에만 저장했어요.'));
  }
- async function showTank(){
+ async function showTank(preferred){
    const n=epoch;
    try{
      const factory=await load();if(epoch!==n||conflict)return;
      panel.close();stop();
-     tank??=aquarium(ctx,factory,name);tank.open(world.tank);
+     tank??=aquarium(ctx,factory,name);tank.open(world.tank,preferred);
    }catch{toast('수족관을 불러오지 못했어요.')}
  }
  function body(){
    if(!world)return button('retry','다시 불러오기');
-   const caught=new Set(world.tank.map(r=>r.fish));
+   const caught=bestBySpecies(world.tank);
    if(view==='mail')return button('write','새 편지 쓰기','primary')+(world.mail.map(l=>'<article><strong>'+esc(name(l.sender))+'</strong><small>'+new Date(l.sent_at).toLocaleDateString('ko-KR')+'</small>'+(l.opened?'<p>'+esc(l.body)+'</p>':button('open:'+l.id,'읽기'))+'</article>').join('')||'<p>아직 도착한 편지가 없어요.</p>');
    if(view==='write')return '<form><label>받는 사람<select name="to">'+members.filter(m=>m.id!==id).map(m=>'<option value="'+esc(m.id)+'">'+esc(m.label)+'</option>').join('')+'</select></label><textarea name="body" aria-label="편지 내용" required maxlength="300" placeholder="가족에게 남길 이야기"></textarea><button class="primary">보내기</button></form>';
    if(view==='book')return '<p>한국 시각 · '+phases[world.phase]+'　|　가족 '+caught.size+' / 40종</p>'+coast.map(([title],i)=>{
      const seen=world.spots.includes(i);
      return '<h3>'+(seen?title:'미발견 해안 '+(i+1))+'</h3>'+species.slice(i*5,i*5+5).map(([n,latin,min,mid,max],j)=>{
        const k=i*5+j,found=caught.has(k),own=world.tank.find(r=>r.fish===k&&r.owner===id);
-       const best=Math.max(...world.tank.filter(r=>r.fish===k).map(r=>r.best||0),0);
+       const best=caught.get(k)?.best;
+       const total=world.tank.reduce((n,r)=>r.fish===k?n+r.qty:n,0);
        return '<div class="entry '+(found?'':'unknown')+'">'+portrait(k)+'<div><strong>'+(found||seen?n:'???')+'</strong><small>'+phases[j]+' · '+(found||seen?min+'–'+max+' cm':'미발견')+'</small>'+
-       (found?'<small>가족 '+(best?best.toFixed(1)+' cm':'이전 기록')+(own?' · 나 '+own.qty+'마리 / '+own.best+' cm':'')+'</small>':'')+'</div></div>';
+       (found?'<small>가족 '+total+'마리 · 최대 '+(best?best.toFixed(1)+' cm':'미측정')+'</small>'+(own?'<small>나 '+own.qty+'마리 · 최대 '+own.best.toFixed(1)+' cm</small>':''):'')+'</div></div>';
      }).join('');
    }).join('');
    return '<div class="cover">'+portrait(world.tank[0]?.fish??24)+'<strong>가족 수족관</strong><small>'+caught.size+' / 40종</small>'+button('tank','수족관 입장')+'</div>'+
